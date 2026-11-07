@@ -254,14 +254,14 @@ A hand-written grant is bound by the same four boundaries above (exact versions 
 dsh-scout release gate: PASS (4 DSH versions, >=0.1.0-rc.6 <0.3.0-0)
 ```
 
-| DSH version | npm channel (checked 2026-10-12) | 0.9.4 (candidate tarball) |
+| DSH version | npm channel (checked 2026-10-12) | 0.9.4 (released) |
 | --- | --- | --- |
 | `0.1.0-rc.6` | Declared lower bound | Pass |
 | `0.1.2-rc.1` | Older release regression | Pass |
 | `0.2.0-rc.2` | `latest` / `next` | Pass |
 | `0.2.1-alpha.2` | `alpha` | Pass |
 
-This table previously recorded the **0.9.0**, **0.9.1**, and **0.9.3** candidate/released results; 0.9.4 keeps the identical `peerDependencies` and `engines.dsh` ranges (**unchanged**) — this version changes the runtime fs sandbox seam, the stage-based report, and the evidence tiers — and it passed the same gate again on the same four exact versions (4/4), so the table is updated to this version. The previous release, **0.9.3, is published on npm** (`dist-tags.latest` = `0.9.3`): the release workflow (run `38428072425`) ran the same four-version gate before `pnpm pack`, so the four-version pass this table recorded at the time is the exact artifact that shipped. **0.9.2 is published on npm** (`dist-tags.latest` = `0.9.2`): the release workflow (run `38406696598`) ran the same four-version gate before `pnpm pack`. The npm-channel column is still the 2026-10-12 check; this re-run did not re-check it. The `/scout` command and Skill added in 0.9.1 are optional bindings, skipped silently on hosts without the corresponding services, so they do not affect loading.
+This table previously recorded the **0.9.0**, **0.9.1**, and **0.9.3** candidate/released results; 0.9.4 keeps the identical `peerDependencies` and `engines.dsh` ranges (**unchanged**) — this version changes the runtime fs sandbox seam, the stage-based report, and the evidence tiers — and it passed the same gate again on the same four exact versions (4/4), so the table is updated to this version. **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`): the release workflow (run `42345995305`) ran the same four-version gate before `pnpm pack`, so the table verifies the exact 0.9.4 that shipped. The previous release, **0.9.3, is published on npm** (`dist-tags.latest` = `0.9.3`): the release workflow (run `38428072425`) ran the same four-version gate before `pnpm pack`, so the four-version pass this table recorded at the time is the exact artifact that shipped. **0.9.2 is published on npm** (`dist-tags.latest` = `0.9.2`): the release workflow (run `38406696598`) ran the same four-version gate before `pnpm pack`. The npm-channel column is still the 2026-10-12 check; this re-run did not re-check it. The `/scout` command and Skill added in 0.9.1 are optional bindings, skipped silently on hosts without the corresponding services, so they do not affect loading.
 
 2026-10-29 verification-script repair: nightly checks use Node 24 for the Node ≥24.9 requirement of DSH `0.2.2-alpha.2`. The verifier selects single-call or batch execution via the public `setExecutor` capability, checks result cardinality and call IDs, and never retries failures. This repair is not yet published to npm; see the [verification record](docs/verification-dsh-2026-10-29.md).
 

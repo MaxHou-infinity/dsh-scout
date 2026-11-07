@@ -6,7 +6,7 @@
 
 ## [0.9.4] - 2026-11-07
 
-**待发布**：本条目描述冻结为 0.9.4 的工作树；npm 元数据与发布 workflow 结果在发布后补记。
+**已发布**（2026-11-07）：npm `dsh-scout@0.9.4`（`dist-tags.latest` = `0.9.4`），tarball `https://registry.npmjs.org/dsh-scout/-/dsh-scout-0.9.4.tgz`（**25 个文件**，unpacked 681.7 kB，asset 196,111 B），shasum `931e71f1481677f342e047bba1ca0045ff4835fe`，integrity `sha512-oMbdYkdONPmKVtY5hz/6YS+aj/YfYoP976MNk5RdyE/FxCaSAFXpE387HHPP6u0UpYYvldp+aNTjJ78uLK0C4w==`，带 **Sigstore provenance**（attestations 由 npm registry 提供）。由 GitHub Actions 以 `npm publish --provenance --access public` 发布；git tag `v0.9.4`（annotated，指向 `96d3f89`）与 GitHub Release `v0.9.4`（附件 `dsh-scout-0.9.4.tgz`，196,111 B）同批创建；发布 workflow run `42345995305` success（四版本 release gate → `pnpm pack` → npm publish → GitHub Release）。发布前验收：`npm test` **158/158**、`test:profile` PASS（六步真实宿主链，dsh 0.2.1-rc.5）、`npm run test:acceptance` **15/15**、`env -u DSH_BIN npm run check:release` **4/4 PASS**。
 
 0.9.4 的主题是「在真实宿主里能用 + 报告让人读得下去」：修复桌面 App 下导出写不进会话工作区的 P0，补齐主体核验的字段级证据，并把报告从「按内部数据模型平铺」重构为「按决策阶段组织」的可读结构。
 
