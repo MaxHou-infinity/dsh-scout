@@ -62,7 +62,7 @@
 
 ### D3. App 内安装
 
-**动作**：在**侧边栏 → 插件页**（安装、启用、停用、移除都在这一页；版本要在插件详情页里看）安装，spec 写**精确版本** `dsh-scout@0.9.3`（等价操作：`plugin_manager` 的 `install_bundle`，`target` 为该 spec）。不要用裸包名。｜待人工点一次确认（安装入口所在页面）
+**动作**：在**侧边栏 → 插件页**（安装、启用、停用、移除都在这一页；版本要在插件详情页里看）安装，spec 写**精确版本** `dsh-scout@0.9.4`（等价操作：`plugin_manager` 的 `install_bundle`，`target` 为该 spec）。不要用裸包名。｜待人工点一次确认（安装入口所在页面）
 
 **判据**：
 
@@ -78,7 +78,7 @@
 
 **判据**（两个 GUI 面回答两个不同的问题，不要混用）：
 
-- **面 1 · 侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.3` 标签（`BundleInfo.version`）——**版本号只在这一页**，列表卡片上只有「实验性 / 异常」状态标签。｜待人工点一次确认
+- **面 1 · 侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.4` 标签（`BundleInfo.version`）——**版本号只在这一页**，列表卡片上只有「实验性 / 异常」状态标签。｜待人工点一次确认
 - **面 2 · 设置 → 内置插件 → 插件列表**：`dsh-scout` 行显示 **已启用**（不是 **已停用** / **启动失败** / **条件启用**），运行状态 **运行中**（不是 **启动失败** / **等待依赖** / **未运行**）。这一页按「会话插件 / 全局插件」分组，两组都要看；**它不显示版本号**（wire 行只有 `entryId` / `moduleName` / `meta` / `enabled` / `fiberPhase`），而且**是只读检查面**——启用 / 停用 / 移除都在侧边栏插件页做。｜待人工点一次确认
 - 关键依据（为什么可以放心让用户看 GUI）：启动时被禁用的插件行——peer 版本不匹配是其中一种——会被投影到这一页的「已停用」，宿主侧就是 `enabled: !entry.disabled`（`dsh-host-plugin-inventory/lib/index.js:131`）。丢进 `/dev/null` 的那行 stderr，答案在 GUI 里。
 - bundle 清单里 `dsh-scout` 为 installed + enabled，rowId 为 `dsh-scout`（评审实测）；
@@ -139,7 +139,7 @@
 | 维度 | Lane C（CLI 自动化） | Lane D（桌面 App 手工） |
 |---|---|---|
 | profile | 临时自建 profile（`mkdtemp` 下） | `desktop`（Electron 独占） |
-| 安装 spec | 打包 tarball（`pnpm pack` 产物） | registry 精确版本 `dsh-scout@0.9.3` |
+| 安装 spec | 打包 tarball（`pnpm pack` 产物） | registry 精确版本 `dsh-scout@0.9.4` |
 | 调用方式 | 脚本里的 `ctx.tools.execute()` | 真实 App 会话 |
 | 工具覆盖 | 6 个真调用，其余 6 个仅断言注册 | 12 个工具全部注入当前会话并可见 |
 | `/scout` 与 Skill | 未覆盖 | 命中 / 可加载 |

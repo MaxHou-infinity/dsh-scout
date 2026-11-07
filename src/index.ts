@@ -17,9 +17,11 @@ import {
   exportCaseFiles,
   findSourceByUrl,
   generateInterviewQuestions,
+  IDENTITY_FIELDS,
   importCaseFromFiles,
   inferEvidenceLevel,
   inferSourceType,
+  isTrustedAuthorityUrl,
   renderComparison,
   renderReport,
   SOURCE_TYPES,
@@ -30,6 +32,7 @@ import {
   type ClaimStatus,
   type Decision,
   type EvidenceLevel,
+  type IdentityField,
   type ScoutCase,
   type ScoutEvent,
   type ScoutSource,
@@ -62,7 +65,7 @@ export const inject = ['tools']
  * to load never runs at all, so "is it loaded, and which version?" is answered
  * by the settings plugin list instead.
  */
-export const PLUGIN_VERSION = '0.9.3'
+export const PLUGIN_VERSION = '0.9.4'
 
 export interface Config {
   /** Default directory for case exports; case files land under `<scoutDir>/<caseId>/`. */
@@ -107,7 +110,19 @@ interface ScoutFs {
     content: string,
     intent?: unknown,
     signal?: unknown,
+    /**
+     * Per-call sandbox policy. Confined filesystem backends
+     * (`@deepseek-ai/dsh-fs-sandbox`) take the caller's resolved policy as
+     * their fifth argument; omitting it falls back to the deployment default
+     * workspace root and denies writes inside the session workspace.
+     */
+    sandboxPolicy?: unknown,
   ): Promise<unknown>
+}
+
+/** The host's per-session sandbox policy service, when the deployment has one. */
+interface ScoutSandboxPolicyService {
+  resolve(request?: { session?: unknown }): unknown
 }
 
 interface ScoutWebSource {
@@ -169,6 +184,16 @@ interface ScoutAgentLike {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+/**
+ * A confinement refusal is the one export failure whose cause is not the
+ * caller's input. Say what to change instead of echoing the sandbox mode text.
+ */
+const WRITE_DENIED_HINT =
+  ' — the confined filesystem rejected this write: keep scoutDir/targetDir under an absolute writable path'
+  + ' (session workspace or platform temp) and use a plugin build that forwards the per-call sandbox policy'
+const withWriteHint = (message: string): string =>
+  /FS_SANDBOX_DENIED|file access denied under/.test(message) ? `${message}${WRITE_DENIED_HINT}` : message
+
 /* ------------------------------------------------------------------ *
  * Tool output contract (0.9.1)
  *
@@ -180,6 +205,7 @@ const messageOf = (error: unknown): string =>
 type EnvelopeChangeKind =
   | 'case_started'
   | 'source_added'
+  | 'source_updated'
   | 'sources_added'
   | 'claim_added'
   | 'claims_added'
@@ -200,7 +226,7 @@ interface EnvelopeView {
   decision: Decision
   identity: ScoutCase['subject']['identityStatus']
   counts: { sources: number; claims: number; verified: number; open: number }
-  changed: { kind: EnvelopeChangeKind; ids: string[] }
+  changed: { kind: EnvelopeChangeKind; ids: string[]; labels?: string[] }
   nextActions: string[]
   persist?: PersistView
   errors?: Array<{ url: string; error: string }>
@@ -211,6 +237,8 @@ interface EnvelopeView {
 }
 
 const IMPACT_RANK: Record<ClaimImpact, number> = { blocking: 0, material: 1, informational: 2 }
+const EVIDENCE_RANK: Record<EvidenceLevel, number> = { E0: 0, E1: 1, E2: 2, E3: 3 }
+const IDENTITY_SOURCE_TYPE_SET = new Set<SourceType>(['company_registry', 'regulator', 'official_filing'])
 
 /** Up to three smallest next actions for open blocking/material claims. */
 const deriveNextActions = (scoutCase: ScoutCase): string[] =>
@@ -223,30 +251,6 @@ const deriveNextActions = (scoutCase: ScoutCase): string[] =>
 
 const capIds = (ids: string[], limit = 20): string[] =>
   ids.length > limit ? [...ids.slice(0, limit), `+${ids.length - limit} more`] : ids
-
-const buildEnvelope = (
-  scoutCase: ScoutCase,
-  changed: { kind: EnvelopeChangeKind; ids: string[] },
-  extras: { persist?: PersistView; errors?: Array<{ url: string; error: string }> } = {},
-): EnvelopeView => {
-  const verified = scoutCase.claims.filter(claim => claim.status === 'verified').length
-  return {
-    ok: true,
-    caseId: scoutCase.caseId,
-    decision: scoutCase.decision,
-    identity: scoutCase.subject.identityStatus,
-    counts: {
-      sources: scoutCase.sources.length,
-      claims: scoutCase.claims.length,
-      verified,
-      open: scoutCase.claims.length - verified,
-    },
-    changed: { kind: changed.kind, ids: capIds(changed.ids) },
-    nextActions: deriveNextActions(scoutCase),
-    ...(extras.persist ? { persist: extras.persist } : {}),
-    ...(extras.errors?.length ? { errors: extras.errors } : {}),
-  }
-}
 
 /** Model-facing render budget for one mutation summary, in UTF-8 bytes. */
 const MAX_RENDER_BYTES = 1024
@@ -285,10 +289,26 @@ const clipField = (text: string, limit: number): string =>
 
 const formatEnvelope = (value: EnvelopeView): string => {
   const { counts, changed } = value
+  const sourceIds = changed.ids.filter(id => id.startsWith('src-'))
+  const claimIds = changed.ids.filter(id => id.startsWith('claim-'))
+  const otherIds = changed.ids.filter(id => !id.startsWith('src-') && !id.startsWith('claim-'))
+  let changedLine: string
+  if (sourceIds.length && claimIds.length) {
+    const listed = [...sourceIds, ...claimIds].slice(0, 6).join(', ')
+    changedLine = `changed: ${changed.kind} (+${sourceIds.length} sources, +${claimIds.length} claims: ${clipField(listed, 160)})`
+  } else {
+    changedLine = `changed: ${changed.kind}${changed.ids.length ? ` (${clipField(changed.ids.join(', '), 200)})` : ''}`
+  }
   const lines = [
     `[${clipField(value.caseId, 80)}] ${value.decision} · identity ${value.identity} · sources ${counts.sources} / claims ${counts.claims} (verified ${counts.verified}, open ${counts.open})`,
-    `changed: ${changed.kind}${changed.ids.length ? ` (${clipField(changed.ids.join(', '), 200)})` : ''}`,
+    changedLine,
   ]
+  if (changed.labels?.length) {
+    lines.push(`new: ${changed.labels.map(label => clipField(label, 80)).join(' · ')}`)
+  }
+  if (otherIds.length && (sourceIds.length || claimIds.length)) {
+    lines.push(`other: ${clipField(otherIds.join(', '), 120)}`)
+  }
   if (value.nextActions.length) {
     lines.push(`next: ${value.nextActions.map(action => clipField(action, 140)).join(' | ')}`)
   }
@@ -324,7 +344,7 @@ const mutationSchema = () => ({
     },
     identity: {
       type: 'string' as const,
-      enum: ['verified', 'needs_verification'],
+      enum: ['verified', 'corroborated', 'needs_verification'],
       required: true as const,
     },
     counts: {
@@ -348,6 +368,7 @@ const mutationSchema = () => ({
           enum: [
             'case_started',
             'source_added',
+            'source_updated',
             'sources_added',
             'claim_added',
             'claims_added',
@@ -359,6 +380,7 @@ const mutationSchema = () => ({
           required: true as const,
         },
         ids: { type: 'array' as const, items: { type: 'string' as const }, required: true as const },
+        labels: { type: 'array' as const, items: { type: 'string' as const } },
       },
     },
     nextActions: { type: 'array' as const, items: { type: 'string' as const }, required: true as const },
@@ -461,8 +483,113 @@ export function apply(ctx: Context, config: Config = {}) {
   // Resolved per call so a later-mounted (or replaced) provider is honored.
   const fsService = () => ctx.get('fs') as ScoutFs | undefined
   const webService = () => ctx.get('web') as ScoutWeb | undefined
+  const sandboxPolicyService = () => ctx.get('sandboxPolicy') as ScoutSandboxPolicyService | undefined
   const execCwd = (exec: unknown): string | undefined =>
     (exec as { agent?: ScoutAgentLike } | undefined)?.agent?.session?.header?.cwd
+
+  /**
+   * Resolve the caller session's sandbox policy for one filesystem write.
+   *
+   * A confined `fs` backend needs this as writeText's fifth argument; without
+   * it the write is checked against the deployment-default workspace root
+   * instead of the session's workspace, which denies every workspace export in
+   * the desktop app. Deployments without a sandbox policy (plain `fs-local`)
+   * simply pass `undefined` and behave as before.
+   */
+  const writePolicyFor = (exec: unknown): unknown => {
+    const service = sandboxPolicyService()
+    if (!service) return undefined
+    try {
+      const session = (exec as { agent?: ScoutAgentLike } | undefined)?.agent?.session
+      return service.resolve(session ? { session } : {})
+    } catch {
+      return undefined
+    }
+  }
+
+  const REQUIRED_DIMENSIONS_FOR_NEXT: readonly ClaimDimension[] = ['role_existence', 'reporting_line', 'mandate']
+
+  /** Parse the optional identity field→source-id provenance map. */
+  const parseIdentityFieldSources = (
+    raw: unknown,
+  ): Partial<Record<IdentityField, string[]>> | undefined => {
+    if (typeof raw !== 'string' || !raw.trim()) return undefined
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch (error) {
+      throw new Error(`Invalid fieldSources JSON: ${messageOf(error)}`)
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('fieldSources must be a JSON object mapping identity fields to source ids')
+    }
+    const record = parsed as Record<string, unknown>
+    const result: Partial<Record<IdentityField, string[]>> = {}
+    for (const field of IDENTITY_FIELDS) {
+      const value = record[field]
+      if (value === undefined || value === null) continue
+      const values = Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === 'string')
+        : typeof value === 'string'
+          ? value.split(',')
+          : []
+      const ids = values.map(item => item.trim()).filter(Boolean)
+      if (ids.length) result[field] = ids
+    }
+    return Object.keys(result).length ? result : undefined
+  }
+
+  /**
+   * Next actions for the compact summary: claim-derived actions first, then a
+   * state-derived fallback so a brand-new or source-only case still tells the
+   * caller what to do next instead of printing no `next:` line at all.
+   */
+  const nextActionsFor = (scoutCase: ScoutCase): string[] => {
+    const fromClaims = deriveNextActions(scoutCase)
+    if (fromClaims.length) return fromClaims
+    if (scoutCase.subject.identityStatus === 'needs_verification') {
+      return [scoutCase.sources.length ? strings.nextActions.verifyIdentity : strings.nextActions.collectSources]
+    }
+    const missing = REQUIRED_DIMENSIONS_FOR_NEXT.find(dimension =>
+      !scoutCase.claims.some(claim => claim.dimension === dimension && claim.status === 'verified'),
+    )
+    if (missing) {
+      return [formatScoutString(strings.nextActions.missingDimension, {
+        dimension: strings.dimensions[missing],
+      })]
+    }
+    return scoutCase.claims.some(claim => claim.impact !== 'informational' && claim.status !== 'verified')
+      ? []
+      : [strings.nextActions.conclude]
+  }
+
+  const buildEnvelope = (
+    scoutCase: ScoutCase,
+    changed: { kind: EnvelopeChangeKind; ids: string[]; labels?: string[] },
+    extras: { persist?: PersistView; errors?: Array<{ url: string; error: string }> } = {},
+  ): EnvelopeView => {
+    const verified = scoutCase.claims.filter(claim => claim.status === 'verified').length
+    return {
+      ok: true,
+      caseId: scoutCase.caseId,
+      decision: scoutCase.decision,
+      identity: scoutCase.subject.identityStatus,
+      counts: {
+        sources: scoutCase.sources.length,
+        claims: scoutCase.claims.length,
+        verified,
+        open: scoutCase.claims.length - verified,
+      },
+      changed: {
+        kind: changed.kind,
+        ids: capIds(changed.ids),
+        ...(changed.labels?.length ? { labels: changed.labels.slice(0, 3) } : {}),
+      },
+      nextActions: nextActionsFor(scoutCase),
+      ...(extras.persist ? { persist: extras.persist } : {}),
+      ...(extras.errors?.length ? { errors: extras.errors } : {}),
+    }
+  }
 
   const recordEvent = (
     scoutCase: ScoutCase,
@@ -494,6 +621,62 @@ export function apply(ctx: Context, config: Config = {}) {
       ingested: true,
     })
 
+  /**
+   * Upgrade an already-registered source when the caller now states stronger
+   * metadata. Re-registering the same URL used to silently drop the explicit
+   * sourceType/evidenceLevel, which made "start with E2 aggregators, later get
+   * the E3 official page" impossible. Only ever moves metadata upward unless an
+   * explicit different type is asserted; an E3 upgrade still has to satisfy the
+   * authority policy, so this cannot be used to bypass it.
+   */
+  const upgradeExistingSource = (
+    scoutCase: ScoutCase,
+    existing: ScoutSource,
+    input: {
+      type: SourceType
+      evidenceLevel: EvidenceLevel
+      title: string
+      explicitType: boolean
+      explicitLevel: boolean
+      explicitTitle: boolean
+    },
+  ): { scoutCase: ScoutCase; source: ScoutSource; updated: boolean } => {
+    const next: ScoutSource = { ...existing }
+    let updated = false
+    if (input.explicitLevel && EVIDENCE_RANK[input.evidenceLevel] > EVIDENCE_RANK[existing.evidenceLevel]) {
+      next.evidenceLevel = input.evidenceLevel
+      updated = true
+    }
+    if (input.explicitType && input.type !== existing.type) {
+      next.type = input.type
+      updated = true
+    }
+    if (input.explicitTitle && input.title && input.title !== existing.title) {
+      next.title = input.title
+      updated = true
+    }
+    if (!updated) return { scoutCase, source: existing, updated: false }
+    if (
+      next.evidenceLevel === 'E3'
+      && (!IDENTITY_SOURCE_TYPE_SET.has(next.type) || !isTrustedAuthorityUrl(next.url, authoritySuffixes))
+    ) {
+      throw new Error('E3 sources require a supported registry, regulator, or official filing HTTPS origin')
+    }
+    const withSource = {
+      ...scoutCase,
+      sources: scoutCase.sources.map(item => (item.sourceId === existing.sourceId ? next : item)),
+    }
+    return {
+      scoutCase: recordEvent(withSource, 'source_updated', {
+        sourceId: existing.sourceId,
+        from: { type: existing.type, evidenceLevel: existing.evidenceLevel, title: existing.title },
+        to: { type: next.type, evidenceLevel: next.evidenceLevel, title: next.title },
+      }),
+      source: next,
+      updated: true,
+    }
+  }
+
   /* -------------------------------------------------------------- *
    * Durable export
    *
@@ -524,6 +707,7 @@ export function apply(ctx: Context, config: Config = {}) {
     fs: ScoutFs,
     cwd: string | undefined,
     signal: unknown,
+    sandboxPolicy: unknown = undefined,
   ): Promise<PersistView> => {
     try {
       const files = exportCaseFiles(scoutCase, { language })
@@ -538,7 +722,7 @@ export function apply(ctx: Context, config: Config = {}) {
       const write = async (fileName: string, content: string) => {
         const target = await fs.resolve(`${targetDir}/${fileName}`, { cwd, signal })
         if (typeof target?.displayPath === 'string') absoluteDir = directoryOf(target.displayPath)
-        await fs.writeText(target, content, undefined, signal)
+        await fs.writeText(target, content, undefined, signal, sandboxPolicy)
       }
       await write(EXPORT_MARKER_FILE, marker(false))
       for (const fileName of EXPORT_FILE_NAMES) {
@@ -547,7 +731,7 @@ export function apply(ctx: Context, config: Config = {}) {
       await write(EXPORT_MARKER_FILE, marker(true))
       return { persisted: true, targetDir: absoluteDir ?? targetDir }
     } catch (error) {
-      return { persisted: false, targetDir, error: messageOf(error) }
+      return { persisted: false, targetDir, error: withWriteHint(messageOf(error)) }
     }
   }
 
@@ -563,9 +747,10 @@ export function apply(ctx: Context, config: Config = {}) {
     cwd: string | undefined,
     signal: unknown,
     auto: boolean,
+    sandboxPolicy: unknown = undefined,
   ): Promise<{ scoutCase: ScoutCase; persist: PersistView }> => {
     const withEvent = recordEvent(scoutCase, 'case_exported', { targetDir, auto })
-    const persist = await persistFiles(withEvent, targetDir, fs, cwd, signal)
+    const persist = await persistFiles(withEvent, targetDir, fs, cwd, signal, sandboxPolicy)
     return { scoutCase: persist.persisted ? withEvent : scoutCase, persist }
   }
 
@@ -592,6 +777,7 @@ export function apply(ctx: Context, config: Config = {}) {
       execCwd(exec),
       (exec as { signal?: unknown } | undefined)?.signal,
       true,
+      writePolicyFor(exec),
     )
   }
 
@@ -691,25 +877,51 @@ export function apply(ctx: Context, config: Config = {}) {
       name: 'scout_start',
       description: 'Start a company and job due-diligence case. The initial decision is VERIFY until identity evidence is confirmed. Returns a compact status summary; use scout_report for the full report.',
       parameters: {
-        caseId: { type: 'string', required: true, description: 'Stable case identifier.' },
-        companyName: { type: 'string', required: true, description: 'Company or brand name to investigate.' },
+        caseId: { type: 'string', required: true, description: 'Stable case identifier (1-64 chars: letters, digits, dot, underscore, hyphen).' },
+        companyName: { type: 'string', required: true, description: 'Company or brand name to investigate. Prefer the full legal name when known - it removes same-name ambiguity.' },
         roleTitle: { type: 'string', required: true, description: 'Role title to evaluate.' },
         location: { type: 'string', required: true, description: 'Job location, or an empty string if unknown.' },
+        overwrite: { type: 'boolean', description: 'Allow starting a case whose completed export already exists on disk (default false refuses, to protect data).' },
       },
       output: mutationOutput(),
       async execute(args, exec) {
-        const key = caseKey(args.caseId, exec.agent?.id)
-        if (cases.has(key)) throw new Error(`Case already exists: ${args.caseId}`)
+        const caseId = args.caseId.trim()
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(caseId)) {
+          throw new Error('Invalid caseId: use 1-64 characters from [A-Za-z0-9._-], starting with a letter or digit')
+        }
+        if (!args.companyName.trim()) throw new Error('companyName must not be blank')
+        if (!args.roleTitle.trim()) throw new Error('roleTitle must not be blank')
+        const key = caseKey(caseId, exec.agent?.id)
+        if (cases.has(key)) throw new Error(`Case already exists: ${caseId}`)
+        if (!args.overwrite) {
+          const fs = fsService()
+          if (fs) {
+            const sourceDir = caseExportDir(caseId)
+            let exists = false
+            try {
+              exists = await readCompletionMarker(sourceDir, fs, execCwd(exec), exec.signal)
+            } catch {
+              exists = false
+            }
+            if (exists) {
+              throw new Error(
+                `A completed export already exists at ${sourceDir}. Use scout_import to restore it, pick another caseId, `
+                + 'or pass overwrite:true to replace it',
+              )
+            }
+          }
+        }
         let nextCase = recordEvent(createCase({
-          caseId: args.caseId,
-          companyName: args.companyName,
-          roleTitle: args.roleTitle,
-          location: args.location || undefined,
+          caseId,
+          companyName: args.companyName.trim(),
+          roleTitle: args.roleTitle.trim(),
+          location: args.location?.trim() || undefined,
           language,
         }), 'case_started', {
-          companyName: args.companyName,
-          roleTitle: args.roleTitle,
-          location: args.location || null,
+          companyName: args.companyName.trim(),
+          roleTitle: args.roleTitle.trim(),
+          location: args.location?.trim() || null,
+          overwrite: args.overwrite === true,
         })
         const persisted = await maybePersist(nextCase, exec)
         nextCase = persisted.scoutCase
@@ -732,11 +944,13 @@ export function apply(ctx: Context, config: Config = {}) {
         sourceIds: { type: 'string', required: true, description: 'Comma-separated source identifiers; empty when there is no source.' },
         confidenceNote: { type: 'string', required: true, description: 'Why the current evidence supports this status and level.' },
         nextAction: { type: 'string', required: true, description: 'Smallest next action to verify or use the claim.' },
+        interviewQuestion: { type: 'string', description: 'Optional interview question this claim implies. Only these (plus curated questions) feed the interview question list; nextAction never does.' },
       },
       output: mutationOutput(),
       async execute(args, exec) {
         const key = caseKey(args.caseId, exec.agent?.id)
         const scoutCase = await requireCase(key, exec)
+        const interviewQuestion = typeof args.interviewQuestion === 'string' ? args.interviewQuestion.trim() : ''
         let nextCase = recordEvent(decide(addClaim(scoutCase, {
           claimId: args.claimId,
           text: args.text,
@@ -747,6 +961,7 @@ export function apply(ctx: Context, config: Config = {}) {
           sourceIds: args.sourceIds ? args.sourceIds.split(',').map(value => value.trim()).filter(Boolean) : [],
           confidenceNote: args.confidenceNote,
           nextAction: args.nextAction,
+          ...(interviewQuestion ? { interviewQuestion } : {}),
         })), 'claim_added', {
           claimId: args.claimId,
           status: args.status,
@@ -763,7 +978,7 @@ export function apply(ctx: Context, config: Config = {}) {
 
     yield ctx.tools.register(defineTool({
       name: 'scout_ingest',
-      description: 'Batch-register collected research results as sources, optionally drafting claims from each item. itemsJson is a JSON array of { url, title?, sourceType?, evidenceLevel?, claim? }; claim is { text, dimension, impact?, status?, evidenceLevel? } with status defaulting to reported, impact to material, and evidence level to the source level. Source type and evidence level are inferred from the URL when omitted (official registry/regulator origins map to E3, job platforms to job_posting/E2, user-provided to E1, unknown to other/E2). A URL already registered for the case is reused instead of duplicated. Individual invalid items or rejected claims are reported in errors without aborting the batch; a failed claim does not undo its already-registered source.',
+      description: 'Batch-register collected research results as sources, optionally drafting claims from each item. itemsJson is a JSON array of { url, title?, sourceType?, evidenceLevel?, claim? }; claim is { text, dimension, impact?, status?, evidenceLevel?, interviewQuestion?, nextAction?, confidenceNote? } with status defaulting to reported, impact to material, evidence level to the source level, and nextAction/confidenceNote defaulting to the ingest placeholder when omitted. Source type and evidence level are inferred from the URL when omitted (official registry/regulator origins map to E3, app stores to company_official, job platforms to job_posting, Chinese registry aggregators to public_database; unknown to other). A URL already registered for the case is reused; when this item states a stronger evidenceLevel (or a different explicit sourceType/title) the existing source is upgraded and a source_updated event is recorded. Re-ingesting the same claim text (same dimension/impact) is a no-op instead of a duplicate. Individual invalid items or rejected claims are reported in errors without aborting the batch.',
       parameters: {
         caseId: { type: 'string', required: true, description: 'Existing case identifier.' },
         itemsJson: { type: 'string', required: true, description: 'JSON array of collected source items.' },
@@ -781,6 +996,8 @@ export function apply(ctx: Context, config: Config = {}) {
           throw new Error(`Invalid itemsJson: ${messageOf(error)}`)
         }
         const added: string[] = []
+        const updatedIds: string[] = []
+        const sourceLabels: string[] = []
         const failures: Array<{ url: string; error: string }> = []
         let nextId = (scoutCase.sources.length ?? 0) + 1
         let nextClaimId = (scoutCase.claims.length ?? 0) + 1
@@ -819,7 +1036,18 @@ export function apply(ctx: Context, config: Config = {}) {
             const existing = findSourceByUrl(scoutCase, url)
             let source: ScoutSource
             if (existing) {
-              source = existing
+              const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : ''
+              const upgraded = upgradeExistingSource(scoutCase, existing, {
+                type: typeGuess.type,
+                evidenceLevel: levelGuess.evidenceLevel,
+                title,
+                explicitType: item.sourceType !== undefined && item.sourceType !== null,
+                explicitLevel: item.evidenceLevel !== undefined && item.evidenceLevel !== null,
+                explicitTitle: Boolean(title),
+              })
+              scoutCase = upgraded.scoutCase
+              source = upgraded.source
+              if (upgraded.updated) updatedIds.push(source.sourceId)
             } else {
               let sourceId = `src-${nextId}`
               while (scoutCase.sources.some(candidate => candidate.sourceId === sourceId)) {
@@ -827,16 +1055,18 @@ export function apply(ctx: Context, config: Config = {}) {
                 sourceId = `src-${nextId}`
               }
               nextId += 1
+              const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : url
               source = {
                 sourceId,
                 type: typeGuess.type,
-                title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : url,
+                title,
                 url,
                 capturedAt: new Date().toISOString(),
                 evidenceLevel: levelGuess.evidenceLevel,
                 status: 'captured',
               }
               scoutCase = registerSource(scoutCase, source)
+              sourceLabels.push(title)
             }
             added.push(source.sourceId)
             const rawClaim = item.claim
@@ -870,36 +1100,56 @@ export function apply(ctx: Context, config: Config = {}) {
                 if (claimIssues.length) {
                   failures.push({ url, error: `claim rejected: ${claimIssues.join('; ')}` })
                 } else {
-                  let claimId = `claim-${nextClaimId}`
-                  while (scoutCase.claims.some(candidate => candidate.claimId === claimId)) {
+                  const impactValue = impact ?? 'material'
+                  const interviewQuestion = typeof claimDraft.interviewQuestion === 'string' && claimDraft.interviewQuestion.trim()
+                    ? claimDraft.interviewQuestion.trim()
+                    : undefined
+                  const draftNextAction = typeof claimDraft.nextAction === 'string' && claimDraft.nextAction.trim()
+                    ? claimDraft.nextAction.trim()
+                    : undefined
+                  const draftConfidenceNote = typeof claimDraft.confidenceNote === 'string' && claimDraft.confidenceNote.trim()
+                    ? claimDraft.confidenceNote.trim()
+                    : undefined
+                  const duplicate = scoutCase.claims.find(candidate =>
+                    candidate.text.trim() === text
+                    && candidate.dimension === dimension
+                    && candidate.impact === impactValue,
+                  )
+                  if (duplicate) {
+                    // Re-running the same batch must not double the ledger.
+                  } else {
+                    let claimId = `claim-${nextClaimId}`
+                    while (scoutCase.claims.some(candidate => candidate.claimId === claimId)) {
+                      nextClaimId += 1
+                      claimId = `claim-${nextClaimId}`
+                    }
                     nextClaimId += 1
-                    claimId = `claim-${nextClaimId}`
-                  }
-                  nextClaimId += 1
-                  try {
-                    scoutCase = recordEvent(addClaim(scoutCase, {
-                      claimId,
-                      text,
-                      status: status ?? 'reported',
-                      evidenceLevel: claimLevel ?? source.evidenceLevel,
-                      dimension: dimension as ClaimDimension,
-                      impact: impact ?? 'material',
-                      sourceIds: [source.sourceId],
-                      confidenceNote: formatScoutString(strings.ingest.autoConfidenceNote, { sourceId: source.sourceId }),
-                      nextAction: strings.ingest.autoNextAction,
-                    }), 'claim_added', {
-                      claimId,
-                      status: status ?? 'reported',
-                      evidenceLevel: claimLevel ?? source.evidenceLevel,
-                      dimension: dimension as ClaimDimension,
-                      impact: impact ?? 'material',
-                      text,
-                      sourceIds: [source.sourceId],
-                      ingested: true,
-                    })
-                    added.push(claimId)
-                  } catch (error) {
-                    failures.push({ url, error: `claim rejected: ${messageOf(error)}` })
+                    try {
+                      scoutCase = recordEvent(addClaim(scoutCase, {
+                        claimId,
+                        text,
+                        status: status ?? 'reported',
+                        evidenceLevel: claimLevel ?? source.evidenceLevel,
+                        dimension: dimension as ClaimDimension,
+                        impact: impactValue,
+                        sourceIds: [source.sourceId],
+                        confidenceNote: draftConfidenceNote ?? formatScoutString(strings.ingest.autoConfidenceNote, { sourceId: source.sourceId }),
+                        nextAction: draftNextAction ?? strings.ingest.autoNextAction,
+                        ...(interviewQuestion ? { interviewQuestion } : {}),
+                      }), 'claim_added', {
+                        claimId,
+                        status: status ?? 'reported',
+                        evidenceLevel: claimLevel ?? source.evidenceLevel,
+                        dimension: dimension as ClaimDimension,
+                        impact: impactValue,
+                        text,
+                        sourceIds: [source.sourceId],
+                        ingested: true,
+                      })
+                      added.push(claimId)
+                    } catch (error) {
+                      failures.push({ url, error: `claim rejected: ${messageOf(error)}` })
+                    }
                   }
                 }
               }
@@ -914,7 +1164,11 @@ export function apply(ctx: Context, config: Config = {}) {
         cases.set(key, scoutCase)
         return buildEnvelope(
           scoutCase,
-          { kind: 'sources_added', ids: added },
+          {
+            kind: updatedIds.length && !added.some(id => id.startsWith('claim-')) ? 'source_updated' : 'sources_added',
+            ids: added,
+            ...(sourceLabels.length ? { labels: sourceLabels } : {}),
+          },
           { persist: persisted.persist, errors: failures },
         )
       },
@@ -938,10 +1192,18 @@ export function apply(ctx: Context, config: Config = {}) {
         const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 10) : 5
         const result = await web.search({ query: args.query, maxResults: limit }, exec.signal)
         const added: string[] = []
+        const labels: string[] = []
         const failures: Array<{ url: string; error: string }> = []
         const items = Array.isArray(result.sources) ? result.sources : []
         if (!Array.isArray(result.sources)) {
           failures.push({ url: '', error: 'search provider returned a non-array sources field' })
+        }
+        const hostOf = (value: string) => {
+          try {
+            return new URL(value).hostname
+          } catch {
+            return ''
+          }
         }
         let nextId = (scoutCase.sources.length ?? 0) + 1
         items.forEach((item, index) => {
@@ -968,16 +1230,18 @@ export function apply(ctx: Context, config: Config = {}) {
               sourceId = `src-${nextId}`
             }
             nextId += 1
+            const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : url
             scoutCase = registerSource(scoutCase, {
               sourceId,
               type: typeGuess.type,
-              title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : url,
+              title,
               url,
               capturedAt: new Date().toISOString(),
               evidenceLevel: levelGuess.evidenceLevel,
               status: 'captured',
             })
             added.push(sourceId)
+            labels.push(`${title} · ${hostOf(url)}`)
           } catch (error) {
             failures.push({ url, error: messageOf(error) })
           }
@@ -988,7 +1252,7 @@ export function apply(ctx: Context, config: Config = {}) {
         cases.set(key, scoutCase)
         return buildEnvelope(
           scoutCase,
-          { kind: 'sources_added', ids: added },
+          { kind: 'sources_added', ids: added, ...(labels.length ? { labels } : {}) },
           { persist: persisted.persist, errors: failures },
         )
       },
@@ -1120,7 +1384,7 @@ export function apply(ctx: Context, config: Config = {}) {
         const key = caseKey(args.caseId, exec.agent?.id)
         const scoutCase = await requireCase(key, exec)
         const targetDir = args.targetDir || caseExportDir(scoutCase.caseId)
-        const exported = await exportCase(scoutCase, targetDir, fs, execCwd(exec), exec.signal, false)
+        const exported = await exportCase(scoutCase, targetDir, fs, execCwd(exec), exec.signal, false, writePolicyFor(exec))
         cases.set(key, exported.scoutCase)
         return {
           caseId: scoutCase.caseId,
@@ -1206,6 +1470,13 @@ export function apply(ctx: Context, config: Config = {}) {
       async execute(args, exec) {
         const key = caseKey(args.caseId, exec.agent?.id)
         const scoutCase = await requireCase(key, exec)
+        const duplicate = args.url ? findSourceByUrl(scoutCase, args.url) : undefined
+        if (duplicate && duplicate.sourceId !== args.sourceId) {
+          throw new Error(
+            `URL already registered as ${duplicate.sourceId}. Use scout_ingest to upgrade its metadata, `
+            + 'or attach claims to the existing source id instead of creating a duplicate',
+          )
+        }
         const source: ScoutSource = {
           sourceId: args.sourceId,
           type: args.sourceType,
@@ -1222,13 +1493,17 @@ export function apply(ctx: Context, config: Config = {}) {
         const persisted = await maybePersist(nextCase, exec)
         nextCase = persisted.scoutCase
         cases.set(key, nextCase)
-        return buildEnvelope(nextCase, { kind: 'source_added', ids: [args.sourceId] }, { persist: persisted.persist })
+        return buildEnvelope(nextCase, {
+          kind: 'source_added',
+          ids: [args.sourceId],
+          labels: [args.title],
+        }, { persist: persisted.persist })
       },
     }))
 
     yield ctx.tools.register(defineTool({
       name: 'scout_verify_identity',
-      description: 'Confirm the legal company identity using a previously registered E3 source.',
+      description: 'Confirm the legal company identity from registered sources. With E3 registry evidence for the registration number the tier is `verified`; with two independent sources covering every field it is `corroborated` (decision-useful, never presented as official verification). Use fieldSources to record which source supports which field.',
       parameters: {
         caseId: { type: 'string', required: true, description: 'Existing case identifier.' },
         legalEntity: { type: 'string', required: true, description: 'Verified legal entity name.' },
@@ -1236,22 +1511,28 @@ export function apply(ctx: Context, config: Config = {}) {
         registeredRegion: { type: 'string', required: true, description: 'Verified registration region.' },
         legalRepresentative: { type: 'string', required: true, description: 'Verified legal representative.' },
         brandRelationship: { type: 'string', required: true, description: 'How the investigated brand relates to the legal entity.' },
-        sourceIds: { type: 'string', required: true, description: 'Comma-separated identity sources including a linked authoritative E3 source.' },
+        sourceIds: { type: 'string', required: true, description: 'Comma-separated identity sources (E3 authoritative source for `verified`, two independent sources for `corroborated`).' },
+        fieldSources: { type: 'string', description: 'Optional JSON per-field provenance, e.g. {"legalEntity":"src-1,src-3","registrationNumber":"src-1","registeredRegion":"src-3","legalRepresentative":"src-1","brandRelationship":"src-2"}. When present every field must be covered.' },
       },
       output: mutationOutput(),
       async execute(args, exec) {
         const key = caseKey(args.caseId, exec.agent?.id)
         const scoutCase = await requireCase(key, exec)
-        let nextCase = recordEvent(decide(verifyIdentity(scoutCase, {
+        const fieldSources = parseIdentityFieldSources(args.fieldSources)
+        const verifiedCase = verifyIdentity(scoutCase, {
           legalEntity: args.legalEntity,
           registrationNumber: args.registrationNumber,
           registeredRegion: args.registeredRegion,
           legalRepresentative: args.legalRepresentative,
           brandRelationship: args.brandRelationship,
           sourceIds: args.sourceIds.split(',').map(value => value.trim()).filter(Boolean),
-        }, authoritySuffixes)), 'identity_verified', {
+          ...(fieldSources ? { fieldSources } : {}),
+        }, authoritySuffixes)
+        let nextCase = recordEvent(decide(verifiedCase), 'identity_verified', {
           legalEntity: args.legalEntity,
           registrationNumber: args.registrationNumber,
+          identityStatus: verifiedCase.subject.identityStatus,
+          ...(fieldSources ? { fieldSources } : {}),
         })
         const persisted = await maybePersist(nextCase, exec)
         nextCase = persisted.scoutCase
@@ -1301,7 +1582,7 @@ export function apply(ctx: Context, config: Config = {}) {
 
   const runScoutCommand = async (invocation: ScoutCommandInvocation): Promise<ScoutCommandResult> => {
     const raw = typeof invocation?.rawInput === 'string' ? invocation.rawInput.trim() : ''
-    const [action = 'help', caseId = ''] = raw.split(/\s+/).filter(Boolean)
+    const [action = 'help', caseId = '', commandTargetDir = ''] = raw.split(/\s+/).filter(Boolean)
     if (action === 'help' || !caseId) {
       return {
         kind: 'success',
@@ -1309,9 +1590,13 @@ export function apply(ctx: Context, config: Config = {}) {
       }
     }
     const key = caseKey(caseId, invocation?.agent?.id)
-    const scoutCase = cases.get(key)
-    if (!scoutCase) {
-      return { kind: 'error', text: `Unknown case: ${caseId}. Use scout_start or scout_import first.` }
+    let scoutCase: ScoutCase
+    try {
+      // Same state machine as the tools: a cold process rehydrates from disk
+      // instead of answering "Unknown case" for a case that plainly exists.
+      scoutCase = await requireCase(key, invocation)
+    } catch (error) {
+      return { kind: 'error', text: messageOf(error) }
     }
     if (action === 'status') {
       const verified = scoutCase.claims.filter(claim => claim.status === 'verified').length
@@ -1335,8 +1620,16 @@ export function apply(ctx: Context, config: Config = {}) {
     if (action === 'export') {
       const fs = fsService()
       if (!fs) return { kind: 'error', text: 'Filesystem service is unavailable in this host' }
-      const targetDir = caseExportDir(scoutCase.caseId)
-      const exported = await exportCase(scoutCase, targetDir, fs, invocation?.agent?.session?.header?.cwd, invocation?.signal, false)
+      const targetDir = commandTargetDir || caseExportDir(scoutCase.caseId)
+      const exported = await exportCase(
+        scoutCase,
+        targetDir,
+        fs,
+        invocation?.agent?.session?.header?.cwd,
+        invocation?.signal,
+        false,
+        writePolicyFor(invocation),
+      )
       cases.set(key, exported.scoutCase)
       return exported.persist.persisted
         ? { kind: 'success', text: `exported to ${exported.persist.targetDir}` }

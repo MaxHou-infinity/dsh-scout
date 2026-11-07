@@ -123,7 +123,7 @@ error: profile "desktop" is managed exclusively by the Electron application
 这是 CLI 里**按 profile 名**的硬拒绝，该 profile 的**所有** `dsh plugin` 子命令都会命中——包括下面兼容性小节里的 `allow-version`。请在**侧边栏 → 插件页**（安装、启用、移除都在这一页）里安装：
 
 ```sh
-dsh-scout@0.9.3
+dsh-scout@0.9.4
 ```
 
 > 版本务必显式写死。pnpm ≥ 11 默认启用最小发布年龄（minimum release age）供应链保护，裸包名会让刚发布的版本被静默跳过、回退到旧版（0.9.2 发布后立即安装曾解析到 0.9.0）；写上精确版本后 pnpm 会把它记入 profile 的 `minimumReleaseAgeExclude`（输出里打印 `Added 1 entry to …`）。
@@ -134,7 +134,7 @@ dsh-scout@0.9.3
 
 ```sh
 # 把 <your-profile> 换成你自己的 profile 名，不要照抄示例
-dsh plugin --profile <your-profile> add dsh-scout@0.9.3
+dsh plugin --profile <your-profile> add dsh-scout@0.9.4
 ```
 
 <details>
@@ -154,8 +154,8 @@ ls ~/.dsh/profiles          # 或用 $DSH_HOME/profiles
 ### 路径 2：本地 tarball（离线 / 可复现）
 
 ```sh
-pnpm pack                                        # 生成 dsh-scout-0.9.3.tgz
-dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.3.tgz"
+pnpm pack                                        # 生成 dsh-scout-0.9.4.tgz
+dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.4.tgz"
 ```
 
 ### 其他安装方式与取舍
@@ -164,9 +164,9 @@ dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.3.tgz"
 |---|---|---|---|
 | npm（路径 1） | ✅ 自带 `dist/` | ❌（实测 `pendingBuilds: []`） | **推荐** |
 | 本地 tarball（路径 2） | ✅（`pnpm pack` 产物） | ❌ | 离线 / 自测 |
-| git：`github:MaxHou-infinity/dsh-scout#v0.9.3` | ❌（仓库不含 `dist/`） | ✅ `prepare` 会跑 `tsc`，并安装 devDependencies | **不推荐**；只在需要未发布提交时使用 |
+| git：`github:MaxHou-infinity/dsh-scout#v0.9.4` | ❌（仓库不含 `dist/`） | ✅ `prepare` 会跑 `tsc`，并安装 devDependencies | **不推荐**；只在需要未发布提交时使用 |
 
-git 路径的 ref 必须是**真实存在的 tag 或 commit**：仓库自 `v0.3.0` 起共 10 个 tag（`v0.3.0` … `v0.9.2`；`v0.9.1` 是本地迭代版、未打 tag），本次发布创建 `v0.9.3`。它也是三条路径里唯一会执行代码的：仓库不含 `dist/`，装完必然在本地构建，pnpm 可能要求为 `dsh-scout` 显式添加 `allowBuilds`（只放行你审查过的固定版本）。
+git 路径的 ref 必须是**真实存在的 tag 或 commit**：仓库自 `v0.3.0` 起共 11 个 tag（`v0.3.0` … `v0.9.3`；`v0.9.1` 是本地迭代版、未打 tag），本次发布创建 `v0.9.4`。它也是三条路径里唯一会执行代码的：仓库不含 `dist/`，装完必然在本地构建，pnpm 可能要求为 `dsh-scout` 显式添加 `allowBuilds`（只放行你审查过的固定版本）。
 
 > 桌面 App 自带 node / pnpm 运行时（实测 node 24.21.0 + pnpm 11.7.0），**无需**安装 Node；「Node ≥ 22.19」只对 CLI / 门禁路径成立。
 
@@ -174,10 +174,10 @@ git 路径的 ref 必须是**真实存在的 tag 或 commit**：仓库自 `v0.3.
 
 **桌面 App**
 
-1. **侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.3`——版本号只在这一页（列表卡片上只有「实验性 / 异常」状态标签）；
+1. **侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.4`——版本号只在这一页（列表卡片上只有「实验性 / 异常」状态标签）；
 2. **设置 → 内置插件 → 插件列表**：`dsh-scout` 行是 **已启用**、运行状态 **运行中**，不是 **已停用** / **启动失败** / **条件启用**（这一页**不显示版本号**）；
 3. 新开一轮对话，工具列表里出现 12 个 `scout_*` 工具；
-4. 输入 `/scout status <caseId>` 能命中命令，且输出末尾带插件版本（`· dsh-scout 0.9.3`）——桌面看不到 stderr 与日志，这是确认运行时真正加载了哪个版本的自证面。
+4. 输入 `/scout status <caseId>` 能命中命令，且输出末尾带插件版本（`· dsh-scout 0.9.4`）——桌面看不到 stderr 与日志，这是确认运行时真正加载了哪个版本的自证面。
 
 **CLI**
 
@@ -240,7 +240,7 @@ dsh plugin --profile <name> revoke-version <package>@<version> --dsh-version <ex
 
 ```json
 {
-  "dsh-scout@0.9.3": ["0.2.0-rc.2"]
+  "dsh-scout@0.9.4": ["0.2.1-rc.5"]
 }
 ```
 
@@ -248,20 +248,20 @@ dsh plugin --profile <name> revoke-version <package>@<version> --dsh-version <ex
 
 #### 已实测版本矩阵
 
-**`dsh-scout@0.9.3` 已在四个精确 DSH 版本上实测通过**（2026-10-13 发布前，隔离 profile，四个 binary 均从 npm 真实取用、非本机 DSH）：覆盖安装、冷启动、工具挂载、**六步真实宿主门禁**（`scout_start` → 导出 → 冷重启 → 惰性回填 → 跨语言导入 → 卸载，外加「标记缺失 / `complete:false`」两个负向对照）和卸载。完整门禁由 `npm run check:release` 执行，实测输出：
+**`dsh-scout@0.9.4` 已在四个精确 DSH 版本上实测通过**（2026-11-07 发布前，隔离 profile，四个 binary 均从 npm 真实取用、非本机 DSH）：覆盖安装、冷启动、工具挂载、**六步真实宿主门禁**（`scout_start` → 导出 → 冷重启 → 惰性回填 → 跨语言导入 → 卸载，外加「标记缺失 / `complete:false`」两个负向对照）和卸载。完整门禁由 `npm run check:release` 执行，实测输出：
 
 ```text
 dsh-scout release gate: PASS (4 DSH versions, >=0.1.0-rc.6 <0.3.0-0)
 ```
 
-| DSH 版本 | npm 渠道（2026-10-12 核对） | 0.9.3（已发布）结果 |
+| DSH 版本 | npm 渠道（2026-10-12 核对） | 0.9.4（候选 tarball）结果 |
 | --- | --- | --- |
 | `0.1.0-rc.6` | 兼容范围下界 | 通过 |
 | `0.1.2-rc.1` | 旧版回归 | 通过 |
 | `0.2.0-rc.2` | `latest` / `next` | 通过 |
 | `0.2.1-alpha.2` | `alpha` | 通过 |
 
-本表此前记录过 **0.9.0** 与 **0.9.1** 候选 tarball 的结果；0.9.3 沿用同一 `peerDependencies` 与 `engines.dsh` 范围（**没有变化**）：本版改的是安装文档与诊断面——README 安装章节补上桌面 App 主路径、README 版本引用守卫、`/scout status` 输出带插件版本——依赖与运行时契约未动，并用同一道门禁在同样四个精确版本上复跑通过（4/4），故更新为本版本。**0.9.3 已发布到 npm**（`dist-tags.latest` = `0.9.3`）：发布 workflow（run `38428072425`）在 `pnpm pack` 之前跑了同一道四版本门禁，所以上表验证的就是最终发布的这份 0.9.3。npm 渠道那一列仍是 2026-10-12 的核对结果，本次复跑未重新核对。上一版 **0.9.2 已发布到 npm**（`dist-tags.latest` = `0.9.2`）：发布 workflow（run `38406696598`）在 `pnpm pack` 之前跑了同一道四版本门禁，所以当时这张表记录的 0.9.2 四版本通过，就是最终发布的那份。0.9.1 新增的 `/scout` 命令与 Skill 走可选绑定，宿主没有对应服务时静默跳过，不影响加载。
+本表此前记录过 **0.9.0**、**0.9.1** 与 **0.9.3** 的候选/已发布结果；0.9.4 沿用同一 `peerDependencies` 与 `engines.dsh` 范围（**没有变化**）：本版改的是运行时 fs 沙箱接缝、阶段式报告与证据分档，并用同一道门禁在同样四个精确版本上复跑通过（4/4），故更新为本版本。上一版 **0.9.3 已发布到 npm**（`dist-tags.latest` = `0.9.3`）：发布 workflow（run `38428072425`）在 `pnpm pack` 之前跑了同一道四版本门禁，所以当时这张表记录的 0.9.3 四版本通过，就是最终发布的那份。**0.9.2 已发布到 npm**（`dist-tags.latest` = `0.9.2`）：发布 workflow（run `38406696598`）在 `pnpm pack` 之前跑了同一道四版本门禁，所以更早一次记录同样对应最终发布的产物。npm 渠道那一列仍是 2026-10-12 的核对结果，本次复跑未重新核对。0.9.1 新增的 `/scout` 命令与 Skill 走可选绑定，宿主没有对应服务时静默跳过，不影响加载。
 
 2026-10-29 验证脚本修复：夜间检查改用 Node 24，以满足 DSH `0.2.2-alpha.2` 的 Node ≥24.9 要求；验证器通过公开的 `setExecutor` 能力区分单次与批量执行接口，并校验结果数量及调用 ID。失败不重试。该修复尚未发布到 npm，验证结果与边界见 [本次记录](docs/verification-dsh-2026-10-29.md)。
 

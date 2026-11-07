@@ -46,7 +46,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
 
 /** Release anchor: hardcoded on purpose, so a forgotten bump cannot pass. */
-const RELEASE_VERSION = '0.9.3'
+const RELEASE_VERSION = '0.9.4'
 /** Model-facing byte budget the README states for a compact render. */
 const RENDER_BUDGET_BYTES = 1024
 /** The `/scout status` usage line, quoted from `src/index.ts`. */
@@ -278,6 +278,7 @@ const GUARD_INPUTS = [
   'scripts/check-release.mjs',
   'scripts/profile-smoke.mjs',
   'scripts/smoke-tool-call.mjs',
+  'scripts/acceptance-report.mjs',
   'docs/dsh-scout-product-contract.md',
   'docs/fixtures/dsh-scout/snapmaker-hr-head.json',
   'tests/package.test.mjs',
@@ -365,41 +366,41 @@ function runShippedGuard(root) {
 
 /** Stale exact references the shipped guard must report, with its own diagnostic. */
 const GUARD_MUTATIONS = [
-  { id: 'install operand', from: 'add dsh-scout@0.9.3', to: 'add dsh-scout@0.9.2', line: true },
-  { id: 'standalone specifier', from: '\ndsh-scout@0.9.3\n', to: '\ndsh-scout@0.9.2\n', line: true },
-  { id: 'tarball name', from: '# 生成 dsh-scout-0.9.3.tgz', to: '# 生成 dsh-scout-0.9.2.tgz', line: true },
+  { id: 'install operand', from: 'add dsh-scout@0.9.4', to: 'add dsh-scout@0.9.2', line: true },
+  { id: 'standalone specifier', from: '\ndsh-scout@0.9.4\n', to: '\ndsh-scout@0.9.2\n', line: true },
+  { id: 'tarball name', from: '# 生成 dsh-scout-0.9.4.tgz', to: '# 生成 dsh-scout-0.9.2.tgz', line: true },
   {
     id: 'git install ref',
-    from: 'github:MaxHou-infinity/dsh-scout#v0.9.3',
+    from: 'github:MaxHou-infinity/dsh-scout#v0.9.4',
     to: 'github:MaxHou-infinity/dsh-scout#v0.9.2',
     line: true,
   },
-  { id: 'status banner', from: '`· dsh-scout 0.9.3`', to: '`· dsh-scout 0.9.2`', line: true },
-  { id: 'release tag claim', from: '本次发布创建 `v0.9.3`', to: '本次发布创建 `v0.9.2`', line: true },
-  { id: 'compatibility key', from: '"dsh-scout@0.9.3": ["0.2.0-rc.2"]', to: '"dsh-scout@0.9.2": ["0.2.0-rc.2"]', line: true },
-  { id: 'success-criteria token', from: '标题旁带 `v0.9.3`', to: '标题旁带 `v0.9.2`', line: true },
+  { id: 'status banner', from: '`· dsh-scout 0.9.4`', to: '`· dsh-scout 0.9.2`', line: true },
+  { id: 'release tag claim', from: '本次发布创建 `v0.9.4`', to: '本次发布创建 `v0.9.2`', line: true },
+  { id: 'compatibility key', from: '"dsh-scout@0.9.4": ["0.2.1-rc.5"]', to: '"dsh-scout@0.9.2": ["0.2.0-rc.2"]', line: true },
+  { id: 'success-criteria token', from: '标题旁带 `v0.9.4`', to: '标题旁带 `v0.9.2`', line: true },
   { id: 'section anchor reworded', from: '### 装上了吗（成功判据）', to: '### 装上了吗？（成功判据）', line: false },
   // Round-2 fail-closed policy: a range or comparison in a live position is a
   // version claim the guard cannot evaluate, so it must be reported rather than
   // waved through (the F-1 fix).
-  { id: 'caret range, standalone', from: '\ndsh-scout@0.9.3\n', to: '\ndsh-scout@^0.9.2\n', line: true },
-  { id: 'comparator range, standalone', from: '\ndsh-scout@0.9.3\n', to: '\ndsh-scout@>=0.9.2\n', line: true },
-  { id: 'tilde range, install operand', from: 'add dsh-scout@0.9.3', to: 'add dsh-scout@~0.9.2', line: true },
-  { id: 'equals range, install operand', from: 'add dsh-scout@0.9.3', to: 'add dsh-scout@=0.9.2', line: true },
-  { id: 'partial version, standalone', from: '\ndsh-scout@0.9.3\n', to: '\ndsh-scout@0.9\n', line: true },
-  { id: 'wildcard, standalone', from: '\ndsh-scout@0.9.3\n', to: '\ndsh-scout@*\n', line: true },
+  { id: 'caret range, standalone', from: '\ndsh-scout@0.9.4\n', to: '\ndsh-scout@^0.9.2\n', line: true },
+  { id: 'comparator range, standalone', from: '\ndsh-scout@0.9.4\n', to: '\ndsh-scout@>=0.9.2\n', line: true },
+  { id: 'tilde range, install operand', from: 'add dsh-scout@0.9.4', to: 'add dsh-scout@~0.9.2', line: true },
+  { id: 'equals range, install operand', from: 'add dsh-scout@0.9.4', to: 'add dsh-scout@=0.9.2', line: true },
+  { id: 'partial version, standalone', from: '\ndsh-scout@0.9.4\n', to: '\ndsh-scout@0.9\n', line: true },
+  { id: 'wildcard, standalone', from: '\ndsh-scout@0.9.4\n', to: '\ndsh-scout@*\n', line: true },
   // The section contract now sees `@`-prefixed prose tokens (the F-2 fix), and a
   // correct pin on the same line no longer hides a stale bare token (F-3).
   {
     id: 'stale @-pin in section prose',
-    from: '**打开它的详情页**，标题旁带 `v0.9.3`',
-    to: '安装 `dsh-scout@0.9.2` 后，**打开它的详情页**，标题旁带 `v0.9.3`',
+    from: '**打开它的详情页**，标题旁带 `v0.9.4`',
+    to: '安装 `dsh-scout@0.9.2` 后，**打开它的详情页**，标题旁带 `v0.9.4`',
     line: true,
   },
   {
     id: 'correct pin plus stale token on one section line',
-    from: '1. **侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.3`',
-    to: '1. i dsh-scout@0.9.3 后打开详情页，标题旁带 `v0.9.2`',
+    from: '1. **侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.4`',
+    to: '1. i dsh-scout@0.9.4 后打开详情页，标题旁带 `v0.9.2`',
     line: true,
   },
 ]
@@ -571,7 +572,7 @@ test('V6 · the frozen 0.9.2 statements survive the 0.9.3 README rewrite', () =>
   // this release: a second "当前版本" would mean a stale marker survived.
   const contracts = readText('docs/dsh-scout-product-contract.md')
   assert.equal(contracts.split('当前版本').length - 1, 1, 'the product contract must name exactly one current version')
-  assert.match(contracts, /v0\.9\.3（当前版本）/, 'the current-version marker must be 0.9.3')
+  assert.match(contracts, /v0\.9\.4（当前版本）/, 'the current-version marker must be 0.9.4')
 })
 
 /* ------------------------------------------------------------------ *
@@ -900,14 +901,14 @@ test('V8 · the release preflight guards the READMEs and fails before the expens
     assert.equal(clean.code, 0, `the frozen tree must pass the preflight:\n${clean.output}`)
     assert.match(
       clean.output,
-      /readme release references: \d+ checked \(\d+ inside the success-criteria section\), all pinned to 0\.9\.3/,
+      /readme release references: \d+ checked \(\d+ inside the success-criteria section\), all pinned to 0\.9\.4/,
       'the preflight must report what it checked, including the section scan',
     )
     assert.ok(existsSync(log), 'the clean run must reach the stubbed npm gate')
 
     const staleRoot = stageGuardCopy(join(workspace, 'stale'))
     const stalePath = join(staleRoot, 'README.md')
-    writeFileSync(stalePath, readFileSync(stalePath, 'utf8').replace('add dsh-scout@0.9.3', 'add dsh-scout@0.9.2'))
+    writeFileSync(stalePath, readFileSync(stalePath, 'utf8').replace('add dsh-scout@0.9.4', 'add dsh-scout@0.9.2'))
     rmSync(log, { force: true })
     const stale = runShippedPreflight(staleRoot, stub, log)
     assert.notEqual(stale.code, 0, 'a stale exact pin must fail the preflight')

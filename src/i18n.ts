@@ -11,6 +11,8 @@ import type {
   ClaimStatus,
   Decision,
   EvidenceLevel,
+  IdentityField,
+  SourceType,
 } from './model.js'
 
 export const SCOUT_LANGUAGES = ['zh-CN', 'en'] as const
@@ -51,7 +53,112 @@ export interface ScoutStrings {
     claimLedger: string
     sources: string
     coverage: string
+    identity: string
     interviewQuestions: string
+  }
+  /** Verified-subject block (legal entity, registration number, tier, provenance). */
+  identity: {
+    legalEntity: string
+    registrationNumber: string
+    region: string
+    representative: string
+    brandRelationship: string
+    tier: string
+    tiers: Record<'verified' | 'corroborated' | 'needs_verification', string>
+    fieldLabels: Record<IdentityField, string>
+    evidence: string
+    fieldEvidence: string
+    unknown: string
+  }
+
+  /**
+   * Stage-based report (0.9.4 readability rework). The report body speaks the
+   * reader's language: no E-codes, no source ids, no internal status enums.
+   */
+  report: {
+    meta: {
+      role: string
+      location: string
+      evidenceAsOf: string
+      decision: string
+      objective: string
+      unknownLocation: string
+    }
+    readingGuide: string
+    confidenceLegend: string
+    quick: {
+      heading: string
+      entity: string
+      entityUnverified: string
+      business: string
+      businessUnknown: string
+      capital: string
+      capitalSuffix: string
+      capitalUnknown: string
+      confirmHeading: string
+      confirmIdentity: string
+      confirmRole: string
+      confirmRisk: string
+    }
+    sections: {
+      identity: string
+      confirmed: string
+      open: string
+      risk: string
+      interview: string
+      gap: string
+      appendixSources: string
+      appendixLedger: string
+      appendixCoverage: string
+      appendixGlossary: string
+    }
+    themes: { business: string; capital: string; organization: string }
+    openSubheads: { interview: string; external: string; conflict: string }
+    labels: { ask: string; nextStep: string; advice: string; tier: string; means: string; identityEvidence: string }
+    tier: {
+      verified: string
+      corroborated: string
+      unverified: string
+      meansVerified: string
+      meansOther: string
+    }
+    confirmedItem: string
+    captured: string
+    openInterviewLine: string
+    openExternalLine: string
+    riskLine: string
+    gapLine: { why: string; toProceed: string; minActions: string; identityItem: string }
+    decisionSentences: {
+      proceed: string
+      identity: string
+      corroborated: string
+      unresolved: string
+      stop: string
+    }
+    questionThemes: { role: string; capital: string; product: string; process: string; general: string }
+    questionKeywords: { role: string[]; capital: string[]; product: string[]; process: string[] }
+    tableHeaders: {
+      item: string
+      value: string
+      id: string
+      source: string
+      type: string
+      level: string
+      capturedAt: string
+      summary: string
+      stage: string
+      impact: string
+      next: string
+      code: string
+      label: string
+      meaning: string
+    }
+    coverage: { untouched: string; openOnly: string; verified: string; withOpen: string }
+    sourceTypes: Record<SourceType, string>
+    levelLabels: Record<EvidenceLevel, string>
+    levelMeanings: Record<EvidenceLevel, string>
+    statusMeanings: Partial<Record<ClaimStatus, string>>
+    empty: { noVerified: string; noOpen: string; noRisks: string; noQuestions: string }
   }
   /** Claim rendering templates. */
   claim: {
@@ -72,6 +179,7 @@ export interface ScoutStrings {
   /** Investigation coverage block. */
   coverage: {
     entry: string
+    identityEntry: string
     untouchedLine: string
     yes: string
     no: string
@@ -83,6 +191,8 @@ export interface ScoutStrings {
   /** One line per decision reason code; the missing-dimension one is a template. */
   decisionReasons: {
     identity: string
+    identityCorroborated: string
+    identityCorroboratedClear: string
     unresolved: string
     missingDimension: string
     proceed: string
@@ -106,12 +216,20 @@ export interface ScoutStrings {
     autoConfidenceNote: string
     autoNextAction: string
   }
+  /** Fallback next actions for a case that has no open claim yet. */
+  nextActions: {
+    verifyIdentity: string
+    collectSources: string
+    missingDimension: string
+    conclude: string
+  }
   comparison: {
     title: string
     overviewHeading: string
     summary: string
     countsSuffix: string
     identityVerified: string
+    identityCorroborated: string
     identityUnverified: string
     decisionTableHeading: string
     tableHeader: string
@@ -148,7 +266,174 @@ const ZH_CN: ScoutStrings = {
     claimLedger: '## Claim ledger',
     sources: '## Sources',
     coverage: '## Coverage',
+    identity: '## 主体核验',
     interviewQuestions: '## Interview questions',
+  },
+  identity: {
+    legalEntity: '- 法定主体：{value}',
+    registrationNumber: '- 统一社会信用代码：{value}',
+    region: '- 注册地：{value}',
+    representative: '- 法定代表人：{value}',
+    brandRelationship: '- 品牌关系：{value}',
+    tier: '- 核验等级：{value}',
+    tiers: {
+      verified: '已核验（E3 权威来源支撑注册号）',
+      corroborated: '已交叉核验（E2，多源一致；非官方登记核验）',
+      needs_verification: '未核验',
+    },
+    fieldLabels: {
+      legalEntity: '法定主体',
+      registrationNumber: '统一社会信用代码',
+      registeredRegion: '注册地',
+      legalRepresentative: '法定代表人',
+      brandRelationship: '品牌关系',
+    },
+    evidence: '- 证据来源：{value}',
+    fieldEvidence: '- {field} 证据：{value}',
+    unknown: '未知',
+  },
+  report: {
+    meta: {
+      role: '岗位',
+      location: '地点',
+      evidenceAsOf: '证据截至',
+      decision: '判断',
+      objective: '目标',
+      unknownLocation: '未指定',
+    },
+    readingGuide: '> 阅读顺序：30 秒结论 → 主体 → 已确认事实 → 待确认 → 风险 → 面试问题 → 附录（证据台账）',
+    confidenceLegend: '> 可信度：已核实=多来源一致；有报道=单一来源；推断=由事实推出；未知=没查到；未找到证据=不代表不存在',
+    quick: {
+      heading: '## 30 秒结论',
+      entity: '主体：{entity}（{registrationNumber}），{region}，法人 {representative}——已核实。',
+      entityUnverified: '主体：{entity}——尚未核验。',
+      business: '业务：{text}（已核实）',
+      businessUnknown: '业务：公开信息未形成可核实的产品描述。',
+      capital: '资本：{text}{suffix}',
+      capitalSuffix: '；另有 {count} 条融资/工商变更线索。',
+      capitalUnknown: '资本：未找到公开融资信息。',
+      confirmHeading: '**最该先确认的 3 件事**',
+      confirmIdentity: '取得官方登记证据（营业执照或工商公示页），确认合同主体与信用代码',
+      confirmRole: '确认岗位是否真实在招、汇报给谁、有多大授权（只能见面问）',
+      confirmRisk: '核实口碑/面试流程类单方说法（不影响主体，但影响体验预期）',
+    },
+    sections: {
+      identity: '## 1. 公司与主体（已确认）',
+      confirmed: '## 2. 已确认的事实（阶段：可直接使用）',
+      open: '## 3. 线索与待确认（阶段：先别当事实）',
+      risk: '## 4. 风险与红旗（阶段：已识别）',
+      interview: '## 5. 面试问题（按主题，最多 12 条）',
+      gap: '## 6. 距离下一步还差什么',
+      appendixSources: '## 附录 A · 来源表',
+      appendixLedger: '## 附录 B · 主张台账（技术可追溯）',
+      appendixCoverage: '## 附录 C · 调查覆盖度',
+      appendixGlossary: '## 附录 D · 术语表',
+    },
+    themes: { business: '业务与产品', capital: '资本与融资', organization: '组织与团队' },
+    openSubheads: {
+      interview: '### 只能面试确认',
+      external: '### 还能通过公开渠道再核实',
+      conflict: '### 说法冲突（需要裁决）',
+    },
+    labels: { ask: '要问', nextStep: '下一步', advice: '建议', tier: '核验等级', means: '这意味着', identityEvidence: '主体核验字段来源' },
+    tier: {
+      verified: '已核验：有官方/权威来源支撑统一社会信用代码，可直接引用。',
+      corroborated: '已交叉核验：多个独立来源（工商聚合、应用商店等）在信用代码与法人上一致；尚未取得官方登记页，签约前仍需看营业执照。',
+      unverified: '未核验：尚无足够来源确认主体。',
+      meansVerified: '可以直接按该主体做后续判断。',
+      meansOther: '可以按该主体继续尽调与判断，但把它视为“未拿到官方盖章的事实”，关键动作（签约、背调、开票）前需复核。',
+    },
+    confirmedItem: '- {text}\n  - {status} · {level} · {sources}{captured}',
+    captured: '（采集于 {date}）',
+    openInterviewLine: '{status} · {level} · {ask}：{question}',
+    openExternalLine: '{status} · {level} · {next}：{action}',
+    riskLine: '- {text}（{status} · {level}）\n  - {advice}：{action}',
+    gapLine: {
+      why: '- **为什么现在还是「{decision}」**：{sentence}',
+      toProceed: '- **补齐后可以进入「可以推进」**：',
+      minActions: '- **最小行动清单**：',
+      identityItem: '主体：取得官方登记页/营业执照（或明确接受“多源交叉核验”的残余风险）',
+    },
+    decisionSentences: {
+      proceed: '关键结论都有来源支撑，可以进入下一轮，并在现场继续核验。',
+      identity: '公司主体还没有核验，现在还不能决定是否推进。',
+      corroborated: '公司主体已多源交叉核验，但还没拿到官方登记证据，仍有 {open} 项关键结论未确认，现在还不能决定是否推进。',
+      unresolved: '仍有 {open} 项影响判断的结论未确认，现在还不能决定是否推进。',
+      stop: '存在互相矛盾的关键事实，先解决冲突再决定。',
+    },
+    questionThemes: {
+      role: '岗位与团队',
+      capital: '资本与现金',
+      product: '产品与市场',
+      process: '流程与待遇',
+      general: '通用',
+    },
+    questionKeywords: {
+      role: ['岗位', '在招', '汇报', '授权', '编制', '团队', '离职', '组织'],
+      capital: ['融资', '轮次', '金额', '现金', '股东', '股权'],
+      product: ['产品', '收入', '竞品', '市场', '差异化', '增长'],
+      process: ['面试', '英语', '薪资', '流程', '办公', '通勤'],
+    },
+    tableHeaders: {
+      item: '项目',
+      value: '内容',
+      id: '编号',
+      source: '来源',
+      type: '类型',
+      level: '可信度',
+      capturedAt: '采集日期',
+      summary: '结论摘要',
+      stage: '阶段/证据',
+      impact: '影响',
+      next: '下一步',
+      code: '代码',
+      label: '面向读者的说法',
+      meaning: '含义',
+    },
+    coverage: {
+      untouched: '未调查',
+      openOnly: '仅 {open} 条待确认线索',
+      verified: '{verified} 条已核实',
+      withOpen: '{verified} 条已核实，{open} 条待确认',
+    },
+    sourceTypes: {
+      company_registry: '工商登记',
+      regulator: '政府/监管',
+      official_filing: '官方文件',
+      company_official: '公司官方',
+      job_posting: '招聘平台',
+      independent_media: '独立媒体',
+      public_database: '公开数据库',
+      user_provided: '用户提供',
+      user_provided_historical_report: '用户历史材料',
+      other: '其他',
+    },
+    levelLabels: {
+      E3: '官方/权威来源',
+      E2: '独立来源',
+      E1: '单方说法',
+      E0: '未找到证据',
+    },
+    levelMeanings: {
+      E3: '政府登记、监管、官方文件；可直接引用',
+      E2: '独立媒体、公开数据库、招聘平台；可交叉核对',
+      E1: '公司自述、招聘信息、匿名评价、用户提供',
+      E0: '没找到证据，不等于不存在',
+    },
+    statusMeanings: {
+      verified: '多来源一致',
+      reported: '单一来源转述，未交叉',
+      inferred: '由事实推出，不是直接证据',
+      contradicted: '两个来源口径不一致',
+      unknown: '没查到，需要补',
+      needs_verification: '有线索但未核实',
+    },
+    empty: {
+      noVerified: '- 暂无已核实的事实',
+      noOpen: '- 暂无待确认事项',
+      noRisks: '- 暂无已识别风险',
+      noQuestions: '- 暂无面试问题',
+    },
   },
   claim: {
     line: '- **{status} / {evidenceLevel} / {impact}** {text}（维度：{dimension}；来源：{sourceIds}；置信说明：{confidenceNote}；下一步：{nextAction}{history}）',
@@ -166,6 +451,7 @@ const ZH_CN: ScoutStrings = {
   },
   coverage: {
     entry: '- {dimension}（{label}）：已核验 {verified} / 待核验 {open} / 未调查：{untouched}',
+    identityEntry: '- {dimension}（{label}）：已核验 {verified} / 待核验 {open} / 未调查：{untouched}；主体核验：{identity}',
     untouchedLine: '未调查维度（{count}）：{dimensions}',
     yes: '是',
     no: '否',
@@ -179,6 +465,8 @@ const ZH_CN: ScoutStrings = {
   },
   decisionReasons: {
     identity: '公司主体仍未核验，不能直接推进。',
+    identityCorroborated: '公司主体已完成多源交叉核验（E2），但仍未取得 E3 官方登记证据，且尚有未核验结论，不能直接推进。',
+    identityCorroboratedClear: '公司主体已完成多源交叉核验（E2），但尚未取得 E3 官方登记证据，不能直接推进。',
     unresolved: '仍有阻断级或重要结论未完成核验，不能直接推进。',
     missingDimension: '缺少已核验的必需维度：{dimension}。',
     proceed: '当前关键结论均有来源支撑，建议进入下一轮并继续现场核验。',
@@ -245,12 +533,19 @@ const ZH_CN: ScoutStrings = {
     autoConfidenceNote: '由采集项自动登记，来源 {sourceId}',
     autoNextAction: '核验该主张并补充独立来源',
   },
+  nextActions: {
+    verifyIdentity: '核验公司主体（补充 E3 官方来源，或两家独立工商源交叉验证）',
+    collectSources: '用 scout_search / scout_ingest 登记第一批来源',
+    missingDimension: '补齐必需维度：{dimension}',
+    conclude: '整理报告并准备进入下一轮',
+  },
   comparison: {
     title: '# 公司/岗位对比（{count} 个案例）',
     overviewHeading: '## 总览',
     summary: '- **{title}**：决策 **{decision}**；主体{identity}；主张 {claimCount} 条{countsSuffix}',
     countsSuffix: '（{counts}）',
     identityVerified: '已核验',
+    identityCorroborated: '已交叉核验',
     identityUnverified: '待核验',
     decisionTableHeading: '## 决策与主体核验对比',
     tableHeader: '| 案例 | 决策 | 主体核验 | 主张数 |',
@@ -287,7 +582,174 @@ const EN: ScoutStrings = {
     claimLedger: '## Claim ledger',
     sources: '## Sources',
     coverage: '## Coverage',
+    identity: '## Verified subject',
     interviewQuestions: '## Interview questions',
+  },
+  identity: {
+    legalEntity: '- Legal entity: {value}',
+    registrationNumber: '- Unified social credit identifier: {value}',
+    region: '- Registered region: {value}',
+    representative: '- Legal representative: {value}',
+    brandRelationship: '- Brand relationship: {value}',
+    tier: '- Verification tier: {value}',
+    tiers: {
+      verified: 'verified (E3 authoritative source backs the registration number)',
+      corroborated: 'corroborated (E2, multiple independent sources agree; not an official registry check)',
+      needs_verification: 'not verified',
+    },
+    fieldLabels: {
+      legalEntity: 'Legal entity',
+      registrationNumber: 'Unified social credit identifier',
+      registeredRegion: 'Registered region',
+      legalRepresentative: 'Legal representative',
+      brandRelationship: 'Brand relationship',
+    },
+    evidence: '- Evidence sources: {value}',
+    fieldEvidence: '- {field} evidence: {value}',
+    unknown: 'unknown',
+  },
+  report: {
+    meta: {
+      role: 'Role',
+      location: 'Location',
+      evidenceAsOf: 'Evidence as of',
+      decision: 'Decision',
+      objective: 'Objective',
+      unknownLocation: 'unspecified',
+    },
+    readingGuide: '> Reading order: 30-second verdict -> subject -> confirmed facts -> open items -> risks -> interview questions -> appendices (evidence ledger)',
+    confidenceLegend: '> Confidence: verified=multiple sources agree; reported=single source; inferred=derived; unknown=not found; no-evidence-found does not mean absent',
+    quick: {
+      heading: '## 30-second verdict',
+      entity: 'Subject: {entity} ({registrationNumber}), {region}, legal representative {representative} - verified.',
+      entityUnverified: 'Subject: {entity} - not verified yet.',
+      business: 'Business: {text} (verified)',
+      businessUnknown: 'Business: public sources do not support a verifiable product description.',
+      capital: 'Capital: {text}{suffix}',
+      capitalSuffix: '; {count} more funding or registration leads.',
+      capitalUnknown: 'Capital: no public funding information found.',
+      confirmHeading: '**Top 3 things to confirm first**',
+      confirmIdentity: 'Obtain an official registration record (business licence or registry filing) and confirm the contracting entity and credit code',
+      confirmRole: 'Confirm the role is open, who it reports to, and how much authority it carries (interview only)',
+      confirmRisk: 'Verify the single-source reputation and interview-process claims (not decision-blocking, but expectation-setting)',
+    },
+    sections: {
+      identity: '## 1. The company and its legal subject (confirmed)',
+      confirmed: '## 2. Confirmed facts (stage: safe to use)',
+      open: '## 3. Leads and open items (stage: do not treat as facts yet)',
+      risk: '## 4. Risks and red flags (stage: identified)',
+      interview: '## 5. Interview questions (by theme, up to 12)',
+      gap: '## 6. What still stands between you and the next step',
+      appendixSources: '## Appendix A - Sources',
+      appendixLedger: '## Appendix B - Claim ledger (technical audit trail)',
+      appendixCoverage: '## Appendix C - Investigation coverage',
+      appendixGlossary: '## Appendix D - Glossary',
+    },
+    themes: { business: 'Business and product', capital: 'Capital and funding', organization: 'Organization and team' },
+    openSubheads: {
+      interview: '### Interview-only',
+      external: '### Still publicly checkable',
+      conflict: '### Conflicting accounts (needs a ruling)',
+    },
+    labels: { ask: 'ask', nextStep: 'next step', advice: 'suggested action', tier: 'Verification tier', means: 'What this means', identityEvidence: 'Identity field provenance' },
+    tier: {
+      verified: 'Verified: an authoritative source backs the credit code; safe to quote.',
+      corroborated: 'Corroborated: several independent sources agree on the credit code and legal representative; no official registry page yet, so check the business licence before signing.',
+      unverified: 'Not verified: not enough sources confirm the subject yet.',
+      meansVerified: 'You can make decisions on this subject.',
+      meansOther: 'Continue diligence and judgement on this subject, but treat it as "not officially stamped"; re-check before signing, reference checks, or invoicing.',
+    },
+    confirmedItem: '- {text}\n  - {status} · {level} · {sources}{captured}',
+    captured: ' (captured {date})',
+    openInterviewLine: '{status} · {level} · {ask}: {question}',
+    openExternalLine: '{status} · {level} · {next}: {action}',
+    riskLine: '- {text} ({status} · {level})\n  - {advice}: {action}',
+    gapLine: {
+      why: '- **Why the verdict is still "{decision}"**: {sentence}',
+      toProceed: '- **What would move it to "proceed"**:',
+      minActions: '- **Smallest action list**:',
+      identityItem: 'Subject: obtain the official registry page or business licence (or explicitly accept the residual risk of multi-source corroboration)',
+    },
+    decisionSentences: {
+      proceed: 'Key claims are sourced; proceed to the next round and keep verifying on site.',
+      identity: 'The legal subject is not verified yet, so the decision cannot be made.',
+      corroborated: 'The legal subject is corroborated by multiple sources, but no official registry evidence exists yet and {open} decision-relevant claims remain open.',
+      unresolved: '{open} decision-relevant claims remain open, so the decision cannot be made.',
+      stop: 'Key facts contradict each other; resolve the conflict first.',
+    },
+    questionThemes: {
+      role: 'Role and team',
+      capital: 'Capital and cash',
+      product: 'Product and market',
+      process: 'Process and compensation',
+      general: 'General',
+    },
+    questionKeywords: {
+      role: ['role', 'open', 'report', 'authority', 'headcount', 'team', 'attrition', 'organization'],
+      capital: ['funding', 'round', 'amount', 'runway', 'cash', 'shareholder', 'equity'],
+      product: ['product', 'revenue', 'competitor', 'market', 'differentiation', 'growth'],
+      process: ['interview', 'english', 'salary', 'process', 'office', 'commute'],
+    },
+    tableHeaders: {
+      item: 'Item',
+      value: 'Detail',
+      id: 'Id',
+      source: 'Source',
+      type: 'Type',
+      level: 'Confidence',
+      capturedAt: 'Captured',
+      summary: 'Claim',
+      stage: 'Stage/evidence',
+      impact: 'Impact',
+      next: 'Next step',
+      code: 'Code',
+      label: 'Reader-facing label',
+      meaning: 'Meaning',
+    },
+    coverage: {
+      untouched: 'not investigated',
+      openOnly: 'only {open} open lead(s)',
+      verified: '{verified} verified',
+      withOpen: '{verified} verified, {open} open',
+    },
+    sourceTypes: {
+      company_registry: 'Registry',
+      regulator: 'Government/regulator',
+      official_filing: 'Official filing',
+      company_official: 'Company official',
+      job_posting: 'Job platform',
+      independent_media: 'Independent media',
+      public_database: 'Public database',
+      user_provided: 'User provided',
+      user_provided_historical_report: 'User history',
+      other: 'Other',
+    },
+    levelLabels: {
+      E3: 'Official/authoritative',
+      E2: 'Independent source',
+      E1: 'Single-party account',
+      E0: 'No evidence found',
+    },
+    levelMeanings: {
+      E3: 'Registry, regulator, or official document; safe to quote',
+      E2: 'Independent media, public database, job platform; cross-checkable',
+      E1: 'Company self-description, job posting, anonymous review, user-provided',
+      E0: 'Nothing found; absence of evidence is not evidence of absence',
+    },
+    statusMeanings: {
+      verified: 'multiple sources agree',
+      reported: 'single source, not cross-checked',
+      inferred: 'derived from facts, not direct evidence',
+      contradicted: 'sources disagree',
+      unknown: 'not found yet',
+      needs_verification: 'lead exists but unverified',
+    },
+    empty: {
+      noVerified: '- No confirmed facts yet',
+      noOpen: '- No open items',
+      noRisks: '- No identified risks yet',
+      noQuestions: '- No interview questions yet',
+    },
   },
   claim: {
     line: '- **{status} / {evidenceLevel} / {impact}** {text} (dimension: {dimension}; sources: {sourceIds}; confidence: {confidenceNote}; next action: {nextAction}{history})',
@@ -305,6 +767,7 @@ const EN: ScoutStrings = {
   },
   coverage: {
     entry: '- {dimension} ({label}): verified {verified} / open {open} / untouched: {untouched}',
+    identityEntry: '- {dimension} ({label}): verified {verified} / open {open} / untouched: {untouched}; subject: {identity}',
     untouchedLine: 'Untouched dimensions ({count}): {dimensions}',
     yes: 'yes',
     no: 'no',
@@ -318,6 +781,8 @@ const EN: ScoutStrings = {
   },
   decisionReasons: {
     identity: 'The company identity is not verified yet, so we cannot proceed.',
+    identityCorroborated: 'The company identity is corroborated by multiple independent sources (E2), but no E3 official registry evidence exists yet and some claims remain unverified, so we cannot proceed.',
+    identityCorroboratedClear: 'The company identity is corroborated by multiple independent sources (E2), but no E3 official registry evidence exists yet, so we cannot proceed.',
     unresolved: 'Blocking or material claims are still unverified, so we cannot proceed.',
     missingDimension: 'Missing verified required dimension: {dimension}.',
     proceed: 'All key claims are backed by sources; proceed to the next round and keep verifying on site.',
@@ -384,12 +849,19 @@ const EN: ScoutStrings = {
     autoConfidenceNote: 'Auto-registered from an ingested item; source {sourceId}',
     autoNextAction: 'Verify this claim and add an independent source',
   },
+  nextActions: {
+    verifyIdentity: 'Verify the company identity (add an E3 official source, or cross-check two independent registries)',
+    collectSources: 'Register the first sources with scout_search / scout_ingest',
+    missingDimension: 'Cover the required dimension: {dimension}',
+    conclude: 'Wrap up the report and prepare for the next round',
+  },
   comparison: {
     title: '# Company / role comparison ({count} cases)',
     overviewHeading: '## Overview',
     summary: '- **{title}**: decision **{decision}**; identity {identity}; claims: {claimCount}{countsSuffix}',
     countsSuffix: ' ({counts})',
     identityVerified: 'verified',
+    identityCorroborated: 'corroborated',
     identityUnverified: 'unverified',
     decisionTableHeading: '## Decision and identity comparison',
     tableHeader: '| Case | Decision | Identity | Claims |',

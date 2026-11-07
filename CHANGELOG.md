@@ -4,6 +4,42 @@
 
 本文件从 0.9.1 开始记录；0.9.0 及更早版本的变更见仓库的 git tag。
 
+## [0.9.4] - 2026-11-07
+
+**待发布**：本条目描述冻结为 0.9.4 的工作树；npm 元数据与发布 workflow 结果在发布后补记。
+
+0.9.4 的主题是「在真实宿主里能用 + 报告让人读得下去」：修复桌面 App 下导出写不进会话工作区的 P0，补齐主体核验的字段级证据，并把报告从「按内部数据模型平铺」重构为「按决策阶段组织」的可读结构。
+
+### Added
+
+- **阶段式报告（v2）**：`report.md` 重排为 30 秒结论 → 公司与主体 → 已确认的事实（业务/资本/组织）→ 线索与待确认（面试确认/外部可查/说法冲突）→ 风险与红旗（按严重度）→ 面试问题（按主题，≤12）→ 距离下一步还差什么 → 附录 A 来源表 / B 技术台账 / C 调查覆盖度 / D 术语表。正文不再出现 E0–E3、source id 或内部枚举，改用人话标签与短来源名 + 采集日期；E 码只保留在附录术语表与台账。
+- **主体核验分档与字段级 provenance**：`identityStatus` 增加 `corroborated`；`scout_verify_identity` 支持可选 `fieldSources`（逐字段来源，须为 `sourceIds` 子集）。E3 注册类来源支撑统一社会信用代码才算 `verified`，两个独立来源覆盖全部字段为 `corroborated`，报告与决策理由明确标注「非官方登记核验」。
+- **来源元数据升级**：同一 URL 再次登记时，显式更强的 `evidenceLevel` / 不同 `sourceType` / 新标题会升级已有来源并记录 `source_updated` 事件（E3 升级仍受授权域约束）。
+- **面试问题字段**：`scout_add_claim` / `scout_ingest` 支持可选 `interviewQuestion`（ingest 草稿还支持 `nextAction` / `confidenceNote`）；只有显式问题与精选问题进入问题列表。
+- **紧凑摘要与下一步**：搜索摘要显示新来源标题与 host，ingest 摘要区分「+N sources, +M claims」；空 case 的 `nextActions` 由状态合成（核验主体/登记来源/补必需维度）。
+- **验收脚本**：新增 `scripts/acceptance-report.mjs` 与 `npm run test:acceptance`（受限文件系统 + 会话沙箱策略 + 完整 case + 工作区导出 + 冷启动回填，15 项断言）。
+
+### Changed
+
+- 面试问题不再由 `claim.nextAction` 生成（研究动作不再冒充面试问题）；`corroborated` 的决策理由按「是否仍有未核验结论」分两种措辞。
+- URL 去重归一化会剥掉 `utm_*` / `hmsr` 等追踪参数；来源类型推断新增 App Store → `company_official`、中文工商聚合站 → `public_database`。
+- `scout_import` 校验来源/claim 的枚举与字段，非法等级不再被 `NaN` 比较放过；旧导出仍可导入。
+- **zh-CN 报告字节基线随本轮报告重构更新**（0.9.3 起的「除 Coverage 外逐字节不变」在 0.9.4 明确升级为阶段式报告新基线；`tests/model.test.mjs` 的 golden 已同步）。
+
+### Fixed
+
+- **P0 · 桌面宿主导出失败**：导出 / `autoPersist` 未向受限 fs 后端传 per-call 沙箱策略，桌面 App 下写会话工作区被 `FS_SANDBOX_DENIED` 拒绝（只有临时目录可写）。现在从 `sandboxPolicy.resolve({session})` 取策略并作为 `writeText` 第 5 参数传入；失败时附可执行提示。
+- `/scout export <caseId> [targetDir]` 冷启动不回填、`[targetDir]` 被静默忽略：现在与工具同一状态机并真正使用 targetDir。
+- 冷启动后同名 `scout_start` 静默覆盖磁盘完成导出（数据丢失）：现在默认拒绝，提示 `scout_import` / 换 id / `overwrite:true`。
+- 同一 URL 二次登记静默丢弃显式元数据；重复 ingest 同一批 claim 导致台账翻倍。
+- `caseId` 可含 `../`、公司名/岗位可为空；`fieldSources` 可引用 `sourceIds` 之外的来源。
+
+### Known boundaries
+
+- 兼容矩阵新增本轮实测宿主 **dsh 0.2.1-rc.5**；`engines.dsh` 范围通过不等于 fs 写语义通过，桌面安装后仍需人工复测一次默认 `scoutDir` 导出与冷启动回填。
+- `corroborated` 只是决策可用的分档，不改变 E3 证据定义；PROCEED 仍要求所有非 informational claim 与三个必需岗位维度 verified（决策语义拆分留给 0.10.0）。
+- 验收脚本是真实插件代码 + 真实 fs 沙箱契约 + 脚本驱动，不经过 LLM agent loop。
+
 ## [0.9.3] - 2026-10-13
 
 **已发布**（2026-10-13）：npm `dsh-scout@0.9.3`（`dist-tags.latest` = `0.9.3`），tarball `https://registry.npmjs.org/dsh-scout/-/dsh-scout-0.9.3.tgz`（**23 个文件**），shasum `45d3dc0d3b2e61840c8549bd8021798fae32b8c3`，integrity `sha512-x88Ar9Oi8RUK/PNtG/akox+MCJFBD2ajP95MwWGiodNtoDsz4Zsm4tx2BQU9KjChYq/YZnr1aWBl/uGYPWduqg==`，带 **Sigstore provenance**（透明日志 `https://search.sigstore.dev/?logIndex=3245268322`），由 GitHub Actions 以 `npm publish --provenance --access public` 发布；git tag `v0.9.3`（annotated，指向 `3634c2c`）与 GitHub Release `v0.9.3`（附件 `dsh-scout-0.9.3.tgz`，158,725 B）同批创建；发布 workflow run `38428072425` success（2026-10-13 16:08:46Z → 16:29:14Z，约 20 分 28 秒：四版本 release gate → `pnpm pack` → npm publish → GitHub Release）。发布前验收：`npm test` **134/134**、`test:profile` PASS（六步真实宿主链）、`pnpm pack` 23 个文件、`env -u DSH_BIN npm run check:release` **4/4 PASS**；独立验证 [verification-0.9.3.md](docs/verification-0.9.3.md)（仓库文档，不在 npm 包内）判定 **GO**。
