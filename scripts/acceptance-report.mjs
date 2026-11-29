@@ -529,8 +529,13 @@ async function main() {
   })
   check('sources and ledger appendices keep the audit trail', () => {
     assert.match(text, /- src-1: https:\/\/www\.qixin\.com/)
-    assert.match(text, /\| src-1 \| .* \| 公开数据库 \| 独立来源 \| 2026-11-07 \|/)
-    assert.match(text, /\| src-6 \| .* \| 政府\/监管 \| 官方\/权威来源 \| 2026-11-07 \|/)
+    // The plugin stamps every source with the run date, so match the appendix
+    // against the report's own evidence date instead of pinning the release
+    // day (a pinned literal turns this gate red on every later run).
+    const evidenceDate = text.match(/证据截至：(\d{4}-\d{2}-\d{2})/)?.[1]
+    assert.ok(evidenceDate, 'the report header must state its evidence date')
+    assert.match(text, new RegExp(`\\| src-1 \\| .* \\| 公开数据库 \\| 独立来源 \\| ${evidenceDate} \\|`))
+    assert.match(text, new RegExp(`\\| src-6 \\| .* \\| 政府/监管 \\| 官方/权威来源 \\| ${evidenceDate} \\|`))
     assert.match(text, /## 附录 B · 主张台账[\s\S]*已核验 · 独立来源/)
     assert.match(text, /统一社会信用代码=src-1, src-2, src-5/)
   })
