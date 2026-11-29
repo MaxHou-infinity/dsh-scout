@@ -1,8 +1,9 @@
 /** Standalone helpers also embedded verbatim in the real-host verifier. */
 export async function executeSmokeTool(tools, callId, name, args, signal) {
-  // setExecutor is the public provider seam in the batch API (0.2.2-alpha.2).
-  // Select before dispatch: retrying a failed mutation with another shape is unsafe.
-  const batchApi = typeof tools.setExecutor === 'function'
+  // The batch API arrived with setExecutor (0.2.2-alpha.2) and kept its call
+  // shape when 0.2.3-alpha.3 renamed the seam to setRoot. Select before
+  // dispatch: retrying a failed mutation with another shape is unsafe.
+  const batchApi = typeof tools.setRoot === 'function' || typeof tools.setExecutor === 'function'
   let result
   if (batchApi) {
     const batch = await tools.execute({

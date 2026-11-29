@@ -375,7 +375,15 @@ const executeSmokeTool = ${executeSmokeTool.toString()}
 
 const waitForTool = async (ctx, name, deadline) => {
   for (;;) {
-    if (ctx.tools.get(name)) return true
+    try {
+      if (ctx.tools.get(name)) return true
+    } catch (error) {
+      // DSH 0.2.3-alpha.3 makes these reads throw TOOL_REGISTRY_UNAVAILABLE
+      // until a root is selected; before that the read returned undefined and
+      // this loop simply retried. A root can land one tick after apply, so a
+      // throw here means "not yet", not "the tool is absent".
+      if (error?.code !== 'TOOL_REGISTRY_UNAVAILABLE') throw error
+    }
     if (Date.now() >= deadline) return false
     await new Promise(resolve => setTimeout(resolve, 25))
   }
