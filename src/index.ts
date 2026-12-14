@@ -1,20 +1,25 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
+import { createHash } from 'node:crypto'
 import {
   addClaim,
   addSource,
   appendEvent,
+  auditCase,
+  buildReportJson,
   CLAIM_DIMENSIONS,
   CLAIM_IMPACTS,
   CLAIM_STATUSES,
   computeCoverage,
+  computeCompleteness,
   createCase,
   decideCase,
   DEFAULT_AUTHORITY_HOST_SUFFIXES,
   EVIDENCE_LEVELS,
   EXPORT_FILE_NAMES,
   exportCaseFiles,
+  REPORT_SCHEMA_VERSION,
   findSourceByUrl,
   generateInterviewQuestions,
   IDENTITY_FIELDS,
@@ -37,6 +42,9 @@ import {
   type ScoutEvent,
   type ScoutSource,
   type SourceType,
+  type AuditIssue,
+  type CompletenessGap,
+  type EvidenceAudit,
 } from './model.js'
 import {
   formatScoutString,
@@ -65,7 +73,7 @@ export const inject = ['tools']
  * to load never runs at all, so "is it loaded, and which version?" is answered
  * by the settings plugin list instead.
  */
-export const PLUGIN_VERSION = '0.9.4'
+export const PLUGIN_VERSION = '0.9.5'
 
 export interface Config {
   /** Default directory for case exports; case files land under `<scoutDir>/<caseId>/`. */
@@ -218,6 +226,14 @@ interface PersistView {
   persisted: boolean
   targetDir: string
   error?: string
+  manifest?: ExportManifestEntry[]
+  totalBytes?: number
+}
+
+interface ExportManifestEntry {
+  name: string
+  bytes: number
+  sha256: string
 }
 
 interface EnvelopeView {
@@ -226,6 +242,7 @@ interface EnvelopeView {
   decision: Decision
   identity: ScoutCase['subject']['identityStatus']
   counts: { sources: number; claims: number; verified: number; open: number }
+  completeness: { score: number; grade: 'A' | 'B' | 'C' | 'D'; gaps: CompletenessGap[]; gapText?: string }
   changed: { kind: EnvelopeChangeKind; ids: string[]; labels?: string[] }
   nextActions: string[]
   persist?: PersistView
@@ -287,6 +304,13 @@ const clampUtf8 = (text: string, limit: number): string => {
 const clipField = (text: string, limit: number): string =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text
 
+const formatCompletenessGap = (gap: CompletenessGap, strings: ReturnType<typeof scoutStrings>): string =>
+  formatScoutString(strings.report.completeness.gaps[gap.code], {
+    count: gap.count ?? 0,
+    dimension: gap.dimension ? strings.dimensions[gap.dimension] : '',
+    days: gap.days ?? 0,
+  })
+
 const formatEnvelope = (value: EnvelopeView): string => {
   const { counts, changed } = value
   const sourceIds = changed.ids.filter(id => id.startsWith('src-'))
@@ -303,6 +327,7 @@ const formatEnvelope = (value: EnvelopeView): string => {
     `[${clipField(value.caseId, 80)}] ${value.decision} · identity ${value.identity} · sources ${counts.sources} / claims ${counts.claims} (verified ${counts.verified}, open ${counts.open})`,
     changedLine,
   ]
+  lines.push(`complete: ${value.completeness.score}/100 (${value.completeness.grade})${value.completeness.gapText ? ` · ${clipField(value.completeness.gapText, 90)}` : ''}`)
   if (changed.labels?.length) {
     lines.push(`new: ${changed.labels.map(label => clipField(label, 80)).join(' · ')}`)
   }
@@ -331,6 +356,70 @@ const formatEnvelope = (value: EnvelopeView): string => {
 }
 
 /** Envelope schema shared by every mutating tool. */
+const completenessSchema = () => ({
+  type: 'object' as const,
+  additionalProperties: false,
+  required: true as const,
+  properties: {
+    score: { type: 'integer' as const, required: true as const },
+    grade: { type: 'string' as const, enum: ['A', 'B', 'C', 'D'], required: true as const },
+    gaps: {
+      type: 'array' as const,
+      required: true as const,
+      items: {
+        type: 'object' as const,
+        additionalProperties: false,
+        properties: {
+          code: { type: 'string' as const, required: true as const },
+          count: { type: 'integer' as const },
+          dimension: { type: 'string' as const, enum: [...CLAIM_DIMENSIONS] },
+          days: { type: 'integer' as const },
+        },
+      },
+    },
+    gapText: { type: 'string' as const },
+  },
+})
+
+const auditSchema = () => ({
+  type: 'object' as const,
+  additionalProperties: false,
+  required: true as const,
+  properties: {
+    score: { type: 'integer' as const, required: true as const },
+    grade: { type: 'string' as const, enum: ['A', 'B', 'C', 'D'], required: true as const },
+    counts: {
+      type: 'object' as const,
+      additionalProperties: false,
+      required: true as const,
+      properties: {
+        blocking: { type: 'integer' as const, required: true as const },
+        material: { type: 'integer' as const, required: true as const },
+        info: { type: 'integer' as const, required: true as const },
+      },
+    },
+    issues: {
+      type: 'array' as const,
+      required: true as const,
+      items: {
+        type: 'object' as const,
+        additionalProperties: false,
+        properties: {
+          code: { type: 'string' as const, required: true as const },
+          severity: { type: 'string' as const, enum: ['blocking', 'material', 'info'], required: true as const },
+          message: { type: 'string' as const, required: true as const },
+          fix: { type: 'string' as const, required: true as const },
+          refs: { type: 'array' as const, items: { type: 'string' as const }, required: true as const },
+          count: { type: 'integer' as const },
+          dimension: { type: 'string' as const, enum: [...CLAIM_DIMENSIONS] },
+          days: { type: 'integer' as const },
+        },
+      },
+    },
+    fixes: { type: 'array' as const, items: { type: 'string' as const }, required: true as const },
+  },
+})
+
 const mutationSchema = () => ({
   type: 'object' as const,
   additionalProperties: false,
@@ -358,6 +447,7 @@ const mutationSchema = () => ({
         open: { type: 'integer' as const, required: true as const },
       },
     },
+    completeness: completenessSchema(),
     changed: {
       type: 'object' as const,
       additionalProperties: false,
@@ -391,6 +481,19 @@ const mutationSchema = () => ({
         persisted: { type: 'boolean' as const, required: true as const },
         targetDir: { type: 'string' as const, required: true as const },
         error: { type: 'string' as const },
+        manifest: {
+          type: 'array' as const,
+          items: {
+            type: 'object' as const,
+            additionalProperties: false,
+            properties: {
+              name: { type: 'string' as const, required: true as const },
+              bytes: { type: 'integer' as const, required: true as const },
+              sha256: { type: 'string' as const, required: true as const },
+            },
+          },
+        },
+        totalBytes: { type: 'integer' as const },
       },
     },
     errors: {
@@ -428,6 +531,15 @@ export function apply(ctx: Context, config: Config = {}) {
   /** Resolved once from validated config; every renderer and decision follows it. */
   const language: ScoutLanguage = normalizeScoutLanguage(config.language)
   const strings = scoutStrings(language)
+  const summarizeCompleteness = (report: ReturnType<typeof computeCompleteness>) => {
+    const firstGap = report.gaps[0]
+    return {
+      score: report.score,
+      grade: report.grade,
+      gaps: report.gaps.slice(0, 3),
+      ...(firstGap ? { gapText: formatCompletenessGap(firstGap, strings) } : {}),
+    }
+  }
 
   /**
    * Case-authored copy (objective, fit question, curated interview questions) is
@@ -569,6 +681,7 @@ export function apply(ctx: Context, config: Config = {}) {
     extras: { persist?: PersistView; errors?: Array<{ url: string; error: string }> } = {},
   ): EnvelopeView => {
     const verified = scoutCase.claims.filter(claim => claim.status === 'verified').length
+    const completeness = summarizeCompleteness(computeCompleteness(scoutCase))
     return {
       ok: true,
       caseId: scoutCase.caseId,
@@ -580,6 +693,7 @@ export function apply(ctx: Context, config: Config = {}) {
         verified,
         open: scoutCase.claims.length - verified,
       },
+      completeness,
       changed: {
         kind: changed.kind,
         ids: capIds(changed.ids),
@@ -719,17 +833,30 @@ export function apply(ctx: Context, config: Config = {}) {
         eventCount: (scoutCase.events ?? []).length,
       }, null, 2)}\n`
       let absoluteDir: string | undefined
+      const manifest = new Map<string, ExportManifestEntry>()
       const write = async (fileName: string, content: string) => {
         const target = await fs.resolve(`${targetDir}/${fileName}`, { cwd, signal })
         if (typeof target?.displayPath === 'string') absoluteDir = directoryOf(target.displayPath)
         await fs.writeText(target, content, undefined, signal, sandboxPolicy)
+        const bytes = Buffer.byteLength(content, 'utf8')
+        manifest.set(fileName, {
+          name: fileName,
+          bytes,
+          sha256: createHash('sha256').update(content, 'utf8').digest('hex'),
+        })
       }
       await write(EXPORT_MARKER_FILE, marker(false))
       for (const fileName of EXPORT_FILE_NAMES) {
         await write(fileName, files[fileName])
       }
       await write(EXPORT_MARKER_FILE, marker(true))
-      return { persisted: true, targetDir: absoluteDir ?? targetDir }
+      const entries = [...manifest.values()]
+      return {
+        persisted: true,
+        targetDir: absoluteDir ?? targetDir,
+        manifest: entries,
+        totalBytes: entries.reduce((total, entry) => total + entry.bytes, 0),
+      }
     } catch (error) {
       return { persisted: false, targetDir, error: withWriteHint(messageOf(error)) }
     }
@@ -1313,6 +1440,13 @@ export function apply(ctx: Context, config: Config = {}) {
               required: true as const,
             },
             report: { type: 'string' as const, required: true as const },
+            completeness: completenessSchema(),
+            audit: auditSchema(),
+            reportJson: {
+              type: 'object' as const,
+              additionalProperties: true,
+              required: true as const,
+            },
             coverage: {
               type: 'array' as const,
               required: true as const,
@@ -1340,11 +1474,68 @@ export function apply(ctx: Context, config: Config = {}) {
       async execute(args, exec) {
         const key = caseKey(args.caseId, exec.agent?.id)
         const scoutCase = await requireCase(key, exec)
+        const reportJson = buildReportJson(scoutCase, { language })
         return {
           caseId: scoutCase.caseId,
           decision: scoutCase.decision,
           report: renderReportOf(scoutCase),
+          completeness: summarizeCompleteness(reportJson.completeness),
+          audit: reportJson.audit,
+          // The declared schema is an open object; round-tripping gives the
+          // registry a lossless JSON value without re-declaring the whole dossier.
+          reportJson: JSON.parse(JSON.stringify(reportJson)),
           coverage: computeCoverage(scoutCase),
+        }
+      },
+    }))
+
+    yield ctx.tools.register(defineTool({
+      name: 'scout_audit',
+      description: 'Audit a dsh-scout case: return a 0-100 completeness score, an A-D grade, every evidence problem grouped by severity, and an ordered fix list. Use this before concluding, exporting, or telling the user the report is complete.',
+      parameters: {
+        caseId: { type: 'string', required: true, description: 'Existing case identifier.' },
+      },
+      output: {
+        schema: {
+          type: 'object' as const,
+          additionalProperties: false,
+          properties: {
+            caseId: { type: 'string' as const, required: true as const },
+            ...auditSchema().properties,
+            completeness: completenessSchema(),
+          },
+        },
+        render: (_args: unknown, value: { score: number; grade: string; counts: { blocking: number; material: number; info: number }; issues: Array<{ severity: string; message: string; fix: string }> }) => {
+          const audit = strings.report.audit
+          const lines = [formatScoutString(audit.scoreLine, {
+            score: value.score,
+            grade: value.grade,
+            blocking: value.counts.blocking,
+            material: value.counts.material,
+            info: value.counts.info,
+          })]
+          if (!value.issues.length) {
+            lines.push(audit.clean)
+          } else {
+            for (const issue of value.issues.slice(0, 10)) {
+              lines.push(formatScoutString(audit.issueLine, { severity: audit.severity[issue.severity as 'blocking' | 'material' | 'info'], message: issue.message }))
+              lines.push(formatScoutString(audit.fixLine, { fix: issue.fix }))
+            }
+            if (value.issues.length > 10) lines.push(`- +${value.issues.length - 10} more`)
+          }
+          return [{ type: 'text' as const, text: lines.join('\n') }]
+        },
+      },
+      async execute(args, exec) {
+        const key = caseKey(args.caseId, exec.agent?.id)
+        const scoutCase = await requireCase(key, exec)
+        // The audit is a live check: unlike report/export, it measures source
+        // freshness against today so genuinely old evidence is reported.
+        const reportJson = buildReportJson(scoutCase, { language, asOf: new Date().toISOString() })
+        return {
+          caseId: scoutCase.caseId,
+          ...reportJson.audit,
+          completeness: summarizeCompleteness(reportJson.completeness),
         }
       },
     }))
@@ -1366,6 +1557,20 @@ export function apply(ctx: Context, config: Config = {}) {
             files: { type: 'array' as const, items: { type: 'string' as const }, required: true as const },
             persisted: { type: 'boolean' as const, required: true as const },
             complete: { type: 'boolean' as const, required: true as const },
+            manifest: {
+              type: 'array' as const,
+              items: {
+                type: 'object' as const,
+                additionalProperties: false,
+                properties: {
+                  name: { type: 'string' as const, required: true as const },
+                  bytes: { type: 'integer' as const, required: true as const },
+                  sha256: { type: 'string' as const, required: true as const },
+                },
+              },
+              required: true as const,
+            },
+            totalBytes: { type: 'integer' as const, required: true as const },
             error: { type: 'string' as const },
           },
         },
@@ -1392,6 +1597,8 @@ export function apply(ctx: Context, config: Config = {}) {
           files: [...EXPORT_FILE_NAMES, EXPORT_MARKER_FILE],
           persisted: exported.persist.persisted,
           complete: exported.persist.persisted,
+          manifest: exported.persist.manifest ?? [],
+          totalBytes: exported.persist.totalBytes ?? 0,
           ...(exported.persist.error ? { error: exported.persist.error } : {}),
         }
       },
@@ -1648,10 +1855,11 @@ export function apply(ctx: Context, config: Config = {}) {
     '1. `scout_start` — create the case. The decision starts at VERIFY.',
     '2. `scout_search` / `scout_ingest` / `scout_add_source` — collect and register sources.',
     '3. `scout_add_claim` — attach evidence-bounded claims (batch drafts come from `scout_ingest`).',
-    '4. `scout_verify_identity` — confirm the legal entity from an E3 registry/regulator source.',
-    '5. `scout_verify_claim` — promote a claim once stronger sources exist.',
-    '6. `scout_report` / `scout_questions` — the full report and the interview question list.',
-    '7. `scout_export` — persist the five-file export; `scout_import` restores it later.',
+   '4. `scout_verify_identity` — confirm the legal entity from an E3 registry/regulator source.',
+   '5. `scout_verify_claim` — promote a claim once stronger sources exist.',
+    '6. `scout_audit` — quantify completeness (0-100, A-D) and list every blocking gap before concluding.',
+    '7. `scout_report` / `scout_questions` — the full dossier and the interview question list.',
+    '8. `scout_export` — persist the six-file export plus marker; `scout_import` restores it later.',
     '',
     '## Evidence discipline (enforced by the tools, do not try to bypass)',
     '1. A claim may never cite a higher evidence level than its strongest source.',
@@ -1660,8 +1868,9 @@ export function apply(ctx: Context, config: Config = {}) {
     '4. The decision stays VERIFY while the identity is unverified or a blocking/material claim is open.',
     '',
     '## Reading tool output',
-    'Mutation tools return a compact status summary (decision, counts, what changed, next actions).',
-    'Call `scout_report` when the full ledger is actually needed instead of re-reading every mutation.',
+   'Mutation tools return a compact status summary (decision, counts, what changed, next actions).',
+    'Every mutation also reports a completeness score and the first gap, so an incomplete case is visible immediately.',
+    'Call `scout_report` when the full dossier is actually needed; call `scout_audit` when you need the gap list only.',
   ].join('\n')
 
   const bindOptional = (serviceName: string, install: (service: unknown) => () => void) => {

@@ -14,14 +14,14 @@
  *     and the code or the host changed);
  *   - a failure OUTSIDE `engines.dsh` is reported with the `OUT OF DECLARED
  *     RANGE` prefix: it is expected drift when DSH publishes a new major line
- *     (for example `0.3.0-alpha.1` against `<0.3.0-0`), not a code regression.
+ *     (for example `0.4.0-alpha.1` against `<0.4.0-0`), not a code regression.
  * Set `DSH_ALLOW_OUT_OF_RANGE=1` to keep an out-of-range channel job green while
  * still printing the distinct prefix.
  *
  * Environment:
  *   DSH_VERSIONS            override the verified version matrix
  *                           (comma- or whitespace-separated, e.g.
- *                           `DSH_VERSIONS=0.2.0-rc.2 node scripts/check-release.mjs`)
+ *                           `DSH_VERSIONS=0.3.0-rc.1 node scripts/check-release.mjs`)
  *   DSH_ALLOW_OUT_OF_RANGE  `1` downgrades out-of-range failures to warnings
  *
  * README preflight (P2-4): the READMEs pin the released version in their install
@@ -29,7 +29,7 @@
  * lives in `tests/package.test.mjs` (it runs on every `npm test` and in CI, in
  * milliseconds); this gate repeats the check as an independent second
  * implementation so a stale README fails in milliseconds instead of after the
- * whole unit suite and the ~2 minute four-version profile matrix below.
+ * whole unit suite and the ~2 minute five-version profile matrix below.
  *
  * SemVer semantics (do NOT "fix" this matcher): this script has no runtime
  * dependency, so it carries a small comparator-set matcher that mirrors
@@ -39,23 +39,25 @@
  * In plain node-semver mode a prerelease version only satisfies a comparator set
  * when some comparator shares its [major, minor, patch] tuple, which would
  * reject the entire verified 0.2 prerelease line. Measured with semver 7.8.5
- * against `engines.dsh = ">=0.1.0-rc.6 <0.3.0-0"`:
+ * against `engines.dsh = ">=0.1.0-rc.6 <0.4.0-0"`:
  *
  *   version        plain   includePrerelease
  *   0.1.0-rc.6     true    true
  *   0.1.2-rc.1     false   true
  *   0.2.0-rc.2     false   true
  *   0.2.1-alpha.2  false   true
+ *   0.3.0-rc.1     false   true
  *   0.2.9          true    true
- *   0.3.0-alpha.1  false   false
- *   0.3.0          false   false
+ *   0.3.0-alpha.1  true    true
+ *   0.3.0          true    true
+ *   0.4.0-0        false   false
  *
  * This matcher was differentially tested against semver 7.8.5 with
  * `{ includePrerelease: true }` and agrees on every case above plus
  * 0.1.0-rc.5 / 0.1.0 / 0.1.1 / 0.2.0-alpha.0 / 0.3.0-0 / 0.2.1 / 1.0.0 / 0.0.9.
  * Unsupported range syntax (for example `1.x`, `*`, `latest`) is reported as
  * UNKNOWN instead of being guessed.
- * Note: `engines.dsh` itself is declarative in DSH 0.2.0-rc.2 (`dsh-package-manifest`:
+ * Note: `engines.dsh` itself is declarative in the DSH 0.2/0.3 line (`dsh-package-manifest`:
  * "DSH compatibility is declarative until a reader enforces it"); the range DSH
  * actually enforces is the `peerDependencies` one at the call site above, so this
  * gate is where the `engines.dsh` declaration is really checked.
@@ -68,6 +70,7 @@ const DEFAULT_VERIFIED_DSH_VERSIONS = [
   '0.1.2-rc.1',
   '0.2.0-rc.2',
   '0.2.1-alpha.2',
+  '0.3.0-rc.1',
 ]
 const ALLOW_OUT_OF_RANGE = process.env.DSH_ALLOW_OUT_OF_RANGE === '1'
 const command = name => process.platform === 'win32' ? `${name}.cmd` : name

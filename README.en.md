@@ -11,6 +11,8 @@
 
 In one sentence: **it helps an agent answer — "Is this company and this role worth taking to the next round, and what must I verify in the interview?"** Every conclusion is tied to a real source; company self-description and funding news are never treated as verified facts.
 
+> **0.9.5 (current)** does two things. First, it is compatible with **DSH 0.3.0-rc.1** (`engines.dsh` widened to `>=0.1.0-rc.6 <0.4.0-0`, with tool registration exercised against the 0.3 root registry). Second, every tool output becomes an **auditable, complete dossier**: the report gains a **completeness score/grade, decision basis, evidence quality, unknowns, a ranked action list, and an evidence audit**; a new `scout_audit` tool returns the gap list alone; and the export gains a machine-readable `report.json` plus a SHA-256 manifest. The goal is not a longer report — it is to make the remaining gap, the reason the verdict is still VERIFY, and the highest-value next evidence item impossible to miss.
+
 ## Naming
 
 - **Scout** — a scout is sent ahead to reconnoiter a company and a role before you commit: background check, due diligence, evidence gathering, interview prep. The package and repository name stays `dsh-scout` so install references remain stable.
@@ -69,11 +71,13 @@ scout_verify_identity verify the legal entity from an E3 official source
    │
 scout_verify_claim   promote a claim to verified (prior evidence state retained)
    │
-scout_report / scout_questions  render the report / derive interview questions
+scout_audit          quantify completeness (0-100 / A-D) and list blocking gaps
    │
-scout_compare        compare several cases side by side
+scout_report / scout_questions  render the full dossier / derive interview questions
    │
-scout_export / scout_import  persist (five files + completion marker), resumable across sessions
+scout_compare        compare cases side by side (decision/completeness/coverage/risks/questions)
+   │
+scout_export / scout_import  persist (six files + completion marker + SHA-256 manifest), resumable across sessions
 ```
 
 You can also drive it explicitly: `/scout status|questions|report|export` (see "Commands & Skill" below).
@@ -95,13 +99,19 @@ To judge whether a company's HR role is worth pursuing, the agent works like thi
 The generated report contains:
 
 - **Decision**: `PROCEED` / `VERIFY` / `STOP` (with reasons)
+- **Report completeness (new in 0.9.5)**: a 0-100 score and A-D grade weighted across 10 criteria (subject, required dimensions, verified ratio, source quality/independence, claim sourcing, actionability, risk coverage, freshness), with **what is missing** and **points to the next grade**
+- **Decision basis (new in 0.9.5)**: supporting evidence / blockers / **what evidence would change the verdict** — the report finally states its falsification path
+- **Evidence quality (new in 0.9.5)**: sources by official/independent/single-party tier, independent hosts, capture window, sources older than 180 days, cited vs orphan sources, single-source claims
+- **Unknowns (new in 0.9.5)**: untouched dimensions and claims explicitly marked unknown / needs_verification, no longer buried in an appendix
+- **Next actions (new in 0.9.5)**: ranked blocking/material items, each with the reason it matters and the fix
 - **Key supporting evidence**: the strongest verified claims
 - **Blocking or unresolved risks**: risks and unknowns that block progress
-- **Verification checklist**: every blocking/important item awaiting verification plus its next action (use it directly as an interview action list)
-- **Coverage (new in 0.9.1)**: per-dimension counts of verified / open / untouched across all 11 investigation dimensions, calling out **untouched dimensions** — the report becomes due-diligence progress, not just an evidence list
-- **Claim ledger**: every claim (status / evidence level / impact / sources / confidence note)
-- **Sources**: URL-linked source list
+- **Verification checklist**: every blocking/important item awaiting verification plus its next action
+- **Coverage**: verified / open / untouched per dimension across all 11 dimensions
+- **Claim ledger**: every claim (status / evidence level / impact / sources / confidence note / revisions)
+- **Sources**: URL-linked list with host, capture date, and citation count
 - **Interview questions**: suggested questions (untouched dimensions come first)
+- **Evidence audit (new in 0.9.5)**: every issue by severity with a fix; the same dossier is written to `report.json` for programs
 
 ## Install
 
@@ -123,18 +133,18 @@ error: profile "desktop" is managed exclusively by the Electron application
 That is a hard refusal **by profile name**, so **every** `dsh plugin` subcommand against it is rejected — including `allow-version` in the compatibility section below. Install from the **sidebar → Plugins page** (install, enable, and remove all live there) instead:
 
 ```sh
-dsh-scout@0.9.4
+dsh-scout@0.9.5
 ```
 
 > Always pin the exact version. pnpm ≥ 11 enables minimum-release-age supply-chain protection by default, so a bare package name silently skips a just-released version and falls back to an older one (installing right after 0.9.2 shipped resolved to 0.9.0); with an exact version pnpm records it under the profile's `minimumReleaseAgeExclude` (it prints `Added 1 entry to …`).
 
-No restart is needed: the 12 `scout_*` tools are injected into the current session. A desktop session's cwd differs from the CLI's, so give `scoutDir` an absolute path in the profile's `cordis.patch.yml` (see "Configuration" below).
+No restart is needed: the 13 `scout_*` tools are injected into the current session. A desktop session's cwd differs from the CLI's, so give `scoutDir` an absolute path in the profile's `cordis.patch.yml` (see "Configuration" below).
 
 ### Path 1: CLI (npm, recommended)
 
 ```sh
 # Replace <your-profile> with your own profile name — do not copy the example verbatim
-dsh plugin --profile <your-profile> add dsh-scout@0.9.4
+dsh plugin --profile <your-profile> add dsh-scout@0.9.5
 ```
 
 <details>
@@ -154,8 +164,8 @@ Every name it lists is a usable profile (e.g. `web`, or one you created). `deskt
 ### Path 2: local tarball (offline / reproducible)
 
 ```sh
-pnpm pack                                        # produces dsh-scout-0.9.4.tgz
-dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.4.tgz"
+pnpm pack                                        # produces dsh-scout-0.9.5.tgz
+dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.5.tgz"
 ```
 
 ### Other install sources, and the trade-off
@@ -164,9 +174,9 @@ dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.4.tgz"
 |---|---|---|---|
 | npm (path 1) | yes, ships `dist/` | no (`pendingBuilds: []` measured) | **recommended** |
 | local tarball (path 2) | yes (the `pnpm pack` output) | no | offline / self-test |
-| git: `github:MaxHou-infinity/dsh-scout#v0.9.4` | no (`dist/` is not committed) | yes — `prepare` runs `tsc` and installs devDependencies | **not recommended**; only for unreleased commits |
+| git: `github:MaxHou-infinity/dsh-scout#v0.9.5` | no (`dist/` is not committed) | yes — `prepare` runs `tsc` and installs devDependencies | **not recommended**; only for unreleased commits |
 
-The git ref must be a **real tag or commit**: the repository has 11 tags since `v0.3.0` (`v0.3.0` … `v0.9.3`; `v0.9.1` was a local iteration and was never tagged), and this release creates `v0.9.4`. Git is also the only path that executes code: `dist/` is not committed, so it always builds locally, and pnpm may require an explicit `allowBuilds` entry for `dsh-scout` (only allow a pinned version you have reviewed).
+The git ref must be a **real tag or commit**: the repository has 12 tags since `v0.3.0` (`v0.3.0` … `v0.9.4`; `v0.9.1` was a local iteration and was never tagged), and this release creates `v0.9.5`. Git is also the only path that executes code: `dist/` is not committed, so it always builds locally, and pnpm may require an explicit `allowBuilds` entry for `dsh-scout` (only allow a pinned version you have reviewed).
 
 > The desktop app bundles its own node / pnpm runtime (measured: node 24.21.0 + pnpm 11.7.0), so you do **not** need Node installed; the "Node ≥ 22.19" requirement applies to the CLI / gate paths only.
 
@@ -174,10 +184,10 @@ The git ref must be a **real tag or commit**: the repository has 11 tags since `
 
 **Desktop app**
 
-1. **Sidebar → Plugins page**: `dsh-scout` appears under Installed; **open its detail page** — the title carries a `v0.9.4` tag, and the version lives only on this page (list cards carry only the Experimental / Problem status tags);
+1. **Sidebar → Plugins page**: `dsh-scout` appears under Installed; **open its detail page** — the title carries a `v0.9.5` tag, and the version lives only on this page (list cards carry only the Experimental / Problem status tags);
 2. **Settings → Built-in plugins → Plugin list**: the `dsh-scout` row carries the **Enabled** tag and the **Running** status — not **Disabled** / **Failed** / **Conditional** (this page shows **no version**);
-3. start a new turn — 12 `scout_*` tools appear in the tool list;
-4. `/scout status <caseId>` resolves and its output ends with the plugin version (`· dsh-scout 0.9.4`) — with no stderr or logs on desktop, this is the surface that proves which version actually loaded.
+3. start a new turn — 13 `scout_*` tools appear in the tool list;
+4. `/scout status <caseId>` resolves and its output ends with the plugin version (`· dsh-scout 0.9.5`) — with no stderr or logs on desktop, this is the surface that proves which version actually loaded.
 
 **CLI**
 
@@ -186,7 +196,7 @@ The git ref must be a **real tag or commit**: the repository has 11 tags since `
 dsh --profile <your-profile> --dump-config | grep -A2 'dsh-scout'
 ```
 
-Being composed is **not** the same as being mounted at runtime: the reliable signal is always whether the 12 `scout_*` tools show up and whether `/scout` resolves.
+Being composed is **not** the same as being mounted at runtime: the reliable signal is always whether the 13 `scout_*` tools show up and whether `/scout` resolves.
 
 On a runtime mismatch the CLI disables the plugin row and writes exactly one stderr line, `dsh: disabling profile plugin <row>: <reason>` — what you see is "the plugin isn't working", not a loud red error. **The desktop app has no visible stderr** (measured: the Electron main process points fd0/fd1/fd2 at `/dev/null`, `~/Library/Logs/DeepSeek Harness/` is empty, and there is no DSH runtime log anywhere), so on desktop the only place to look is the GUI: **Settings → Built-in plugins → Plugin list** groups rows into Session plugins / Global plugins and answers "is it installed, and why isn't it working?" with the **Enabled / Disabled / Failed / Conditional** tags and the **Running / Failed to start / Waiting for dependencies / Not running** statuses (this page shows **no version**) — a row disabled at startup (a peer mismatch is one cause) shows up there as **disabled**, because the host projects it as `enabled: !entry.disabled`; the stderr line thrown into `/dev/null` already has its answer in the GUI. For which version is installed, open the plugin's detail page on the **sidebar → Plugins page** and read the `v{version}` tag.
 
@@ -240,7 +250,7 @@ Granting requires explicit risk acceptance (CLI `--accept-risk`, plugin manager 
 
 ```json
 {
-  "dsh-scout@0.9.4": ["0.2.1-rc.5"]
+  "dsh-scout@0.9.5": ["0.2.1-rc.5"]
 }
 ```
 
@@ -248,28 +258,29 @@ A hand-written grant is bound by the same four boundaries above (exact versions 
 
 #### Verified version matrix
 
-**`dsh-scout@0.9.4` passed on four exact DSH versions** (before the release, 2026-11-07, isolated profiles, all four binaries fetched from npm rather than the local DSH): covering installation, cold startup, tool mounting, the **six-step real-host gate** (`scout_start` → export → cold restart → lazy rehydration → cross-language import → uninstall, plus the "marker missing / `complete:false`" negative controls), and unload. The full gate runs through `npm run check:release`; measured output:
+**`dsh-scout@0.9.5` passed on five exact DSH versions** (isolated profiles, binaries fetched from npm): installation, cold startup, tool mounting, the **six-step real-host gate** (`scout_start` → export → cold restart → lazy rehydration → cross-language import → uninstall, plus the "marker missing / `complete:false`" negative controls), and unload. `0.3.0-rc.1` is the desktop app's current runtime; 0.9.4 was rejected by its `engines.dsh` ceiling (`installation rejected ... requirements {"engines.dsh":">=0.1.0-rc.6 <0.3.0-0"}`), while 0.9.5 widens the range to `<0.4.0-0` and passes on that version. The full gate runs through `npm run check:release`; measured output:
 
 ```text
-dsh-scout release gate: PASS (4 DSH versions, >=0.1.0-rc.6 <0.3.0-0)
+dsh-scout release gate: PASS (5 DSH versions, >=0.1.0-rc.6 <0.4.0-0)
 ```
 
-| DSH version | npm channel (checked 2026-10-12) | 0.9.4 (released) |
+| DSH version | Role | 0.9.5 (candidate) |
 | --- | --- | --- |
-| `0.1.0-rc.6` | Declared lower bound | Pass |
-| `0.1.2-rc.1` | Older release regression | Pass |
-| `0.2.0-rc.2` | `latest` / `next` | Pass |
-| `0.2.1-alpha.2` | `alpha` | Pass |
+| `0.1.0-rc.6` | lower bound | Pass |
+| `0.1.2-rc.1` | old-version regression | Pass |
+| `0.2.0-rc.2` | 0.2-line regression | Pass |
+| `0.2.1-alpha.2` | 0.2 alpha regression | Pass |
+| `0.3.0-rc.1` | **desktop app runtime (the version that rejected 0.9.4)** | Pass |
 
-This table previously recorded the **0.9.0**, **0.9.1**, and **0.9.3** candidate/released results; 0.9.4 keeps the identical `peerDependencies` and `engines.dsh` ranges (**unchanged**) — this version changes the runtime fs sandbox seam, the stage-based report, and the evidence tiers — and it passed the same gate again on the same four exact versions (4/4), so the table is updated to this version. **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`): the release workflow (run `42345995305`) ran the same four-version gate before `pnpm pack`, so the table verifies the exact 0.9.4 that shipped. The previous release, **0.9.3, is published on npm** (`dist-tags.latest` = `0.9.3`): the release workflow (run `38428072425`) ran the same four-version gate before `pnpm pack`, so the four-version pass this table recorded at the time is the exact artifact that shipped. **0.9.2 is published on npm** (`dist-tags.latest` = `0.9.2`): the release workflow (run `38406696598`) ran the same four-version gate before `pnpm pack`. The npm-channel column is still the 2026-10-12 check; this re-run did not re-check it. The `/scout` command and Skill added in 0.9.1 are optional bindings, skipped silently on hosts without the corresponding services, so they do not affect loading.
+This table previously recorded the **0.9.0**, **0.9.1**, **0.9.3**, and **0.9.4** candidate/released results. 0.9.4 shipped with the `<0.3.0-0` ceiling, so plugin-manager compatibility rejects it on 0.3.0-rc.1; 0.9.5 widens both `engines.dsh` and the tool peer to `<0.4.0-0` and adds the DSH 0.3 root-tool-registry regression. **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`, run `42345995305`); **0.9.2 was published** (run `38406696598`) and 0.9.3's release run was `38428072425`. This matrix now covers 0.9.5, so the table is updated to this version (candidate): 0.9.5's release workflow runs the same five-version gate before `pnpm pack`, and after publication the candidate tag is replaced with released plus the tarball / shasum / integrity facts.
 
 2026-10-29 verification-script repair: nightly checks use Node 24 for the Node ≥24.9 requirement of DSH `0.2.2-alpha.2`. The verifier selects single-call or batch execution via the public `setExecutor` capability, checks result cardinality and call IDs, and never retries failures. This repair is not yet published to npm; see the [verification record](docs/verification-dsh-2026-10-29.md).
 
-Future `0.2.x` versions still require runtime verification. The [nightly compatibility workflow](https://github.com/MaxHou-infinity/dsh-scout/actions/workflows/compatibility-nightly.yml) resolves npm's `latest`, `next`, and `alpha` tags to exact versions before running tests and the isolated profile check. The badge shows the latest workflow result; this table records versions already verified.
+Future `0.3.x` versions still require runtime verification. The [nightly compatibility workflow](https://github.com/MaxHou-infinity/dsh-scout/actions/workflows/compatibility-nightly.yml) resolves npm's `latest`, `next`, and `alpha` tags to exact versions before running tests and the isolated profile check. The badge shows the latest workflow result; this table records versions already verified.
 
-> **A red nightly does not mean the plugin is broken**: it may simply mean the declared range expired (e.g. DSH published `0.3.0-alpha.1`). `check:release` reports "out of declared range (expected)" separately from "in range but failing (regression)" — the former calls for updating the range or using the exact-version exemption above, not for a regression fix.
+> **A red nightly does not mean the plugin is broken**: it may simply mean the declared range expired (e.g. DSH published `0.4.0-alpha.1`). `check:release` reports "out of declared range (expected)" separately from "in range but failing (regression)" — the former calls for updating the range or using the exact-version exemption above, not for a regression fix.
 
-## Tools (12)
+## Tools (13)
 
 | Tool | Purpose |
 |---|---|
@@ -278,24 +289,26 @@ Future `0.2.x` versions still require runtime verification. The [nightly compati
 | `scout_ingest` | Batch-register collected results (infers source type/evidence level; can draft one claim per item) |
 | `scout_search` | Search through the DSH Web Provider and auto-register result sources (type/evidence inferred per URL) |
 | `scout_add_claim` | Add an evidence-bounded claim |
-| `scout_verify_identity` | Verify the legal entity from an E3 official source |
+| `scout_verify_identity` | Verify the legal entity from an official source |
 | `scout_verify_claim` | Promote a claim with stronger evidence |
-| `scout_report` | Render the current Markdown report |
+| `scout_audit` | **New in 0.9.5**: quantify completeness (0-100 / A-D), list every evidence issue by severity with fixes; call before concluding or exporting |
+| `scout_report` | Render the full dossier: Markdown report + structured `reportJson` + completeness + audit |
 | `scout_questions` | Derive a deduplicated, prioritized interview question list (up to 12; case-curated questions keep their quota) |
-| `scout_compare` | Side-by-side comparison of 2–5 cases (decisions/identity/claims/risks/questions) |
-| `scout_export` | Persist the five-file export + completion marker |
+| `scout_compare` | Side-by-side comparison of 2–5 cases (decisions/completeness/coverage matrix/claims/risks/questions) |
+| `scout_export` | Persist the six-file export (case/sources/claims/events/report.md/report.json) + marker + SHA-256 manifest |
 | `scout_import` | Restore a case from an export directory and recompute its decision (tolerates legacy exports, reports `complete`) |
 
 ### Output contract (since 0.9.1)
 
 Mutating tools (`scout_start` / `scout_add_source` / `scout_ingest` / `scout_search` / `scout_add_claim` / `scout_verify_identity` / `scout_verify_claim` / `scout_import`, 8 in total) **no longer echo the whole case JSON back to the model**:
 
-- `value` is a **structured object**: `{ ok, caseId, decision, identity, counts: { sources, claims, verified, open }, changed: { kind, ids }, nextActions, persist? }`;
-- `render` is a **compact summary that never exceeds 1 KB as a whole**: decision + this call's delta + unresolved blockers + next steps. The cap is the render budget itself (`MAX_RENDER_BYTES = 1024` B): the ellipsis's own UTF-8 length is subtracted from the budget before cutting, so **the final string including the ellipsis never exceeds 1024 B**;
-- `persist: { persisted, targetDir, error? }` appears **only on the `autoPersist` path of mutating tools** (the key is omitted when no persist was attempted). **A failed persist is no longer silent**: `persist.persisted === false` plus `persist.error`, and no `case_exported` event is recorded. `scout_export` carries **no `persist` key** — it expresses the same thing through **top-level** `persisted` / `complete` / `error`;
-- **Full data still comes from `scout_report` (Markdown) and `scout_export` (files)** — the model sees a summary, not the whole ledger.
+- `value` is a **structured object**: `{ ok, caseId, decision, identity, counts: { sources, claims, verified, open }, completeness: { score, grade, gaps, gapText? }, changed: { kind, ids }, nextActions, persist? }`;
+- `completeness` is **new in 0.9.5**: every mutation reports the current 0-100 score, A-D grade, and first three gaps, so the model does not have to guess whether the case is complete;
+- `render` is a **compact summary that never exceeds 1 KB as a whole**: decision + completeness + this call's delta + unresolved blockers + next steps. The cap is the render budget itself (`MAX_RENDER_BYTES = 1024` B): the ellipsis's own UTF-8 length is subtracted from the budget before cutting, so **the final string including the ellipsis never exceeds 1024 B**;
+- `persist: { persisted, targetDir, error?, manifest?, totalBytes? }` appears **only on the `autoPersist` path of mutating tools** (the key is omitted when no persist was attempted). **A failed persist is no longer silent**: `persist.persisted === false` plus `persist.error`, and no `case_exported` event is recorded. `manifest` carries `{ name, bytes, sha256 }` per file;
+- **Full data still comes from `scout_report` (the dossier) and `scout_export` (files)** — the model sees a summary, not the whole ledger.
 
-Read-class tools keep their own shapes: `scout_report` → `{ caseId, decision, report, coverage }`; `scout_questions` → `{ caseId, questions }`; `scout_compare` → `{ caseIds, report }`; `scout_export` → `{ caseId, targetDir, files, persisted, complete, error? }`, where `targetDir` is the **resolved absolute path**. `scout_import` reuses the mutating envelope and adds `sourceDir` (the directory it restored from) and `complete` (whether the export was complete).
+Read-class tools keep their own shapes: `scout_report` → `{ caseId, decision, report, completeness, audit, reportJson, coverage }`; `scout_audit` → `{ caseId, score, grade, counts, issues, fixes, completeness }`; `scout_questions` → `{ caseId, questions }`; `scout_compare` → `{ caseIds, report }`; `scout_export` → `{ caseId, targetDir, files, persisted, complete, manifest, totalBytes, error? }`, where `targetDir` is the **resolved absolute path**. `scout_import` reuses the mutating envelope and adds `sourceDir` (the directory it restored from) and `complete` (whether the export was complete).
 
 ### Commands & Skill (new in 0.9.1)
 
@@ -320,7 +333,7 @@ Configure `dsh-scout` in the DSH profile's `cordis.patch.yml`:
 - id: dsh-scout
   config:
     scoutDir: /path/to/scout-cases   # default export dir; cases land in <scoutDir>/<caseId>/ (default 'dsh-scout')
-    autoPersist: true                # write the five files after every mutation (default false)
+    autoPersist: true                # write the six files after every mutation (default false)
     language: en                     # 'zh-CN' (default) or 'en'
     authorityHostSuffixes:           # E3 trusted-host suffixes (defaults cover government/registry/exchange domains)
       - gov.cn
@@ -339,16 +352,17 @@ Cases live in memory by default, isolated per session; `scout_export` writes one
 case.json              case body (including the decision)
 sources.json           source list
 claims.json            claim ledger
-events.jsonl           replayable event stream (case_started / source_added / claim_added /
-                       identity_verified / claim_verified / case_exported /
+events.jsonl           replayable event stream (case_started / source_added / source_updated /
+                       claim_added / identity_verified / claim_verified / case_exported /
                        case_imported / case_rehydrated)
-report.md              current report snapshot
-export.complete.json   since 0.9.1: completion marker (written as complete:false first, rewritten to complete:true once the five files land)
+report.md              the full dossier snapshot (since 0.9.5: completeness/decision basis/evidence quality/unknowns/actions/audit)
+report.json            the same dossier as machine-readable JSON (new in 0.9.5)
+export.complete.json   since 0.9.1: completion marker (written as complete:false first, rewritten to complete:true once the six files land)
 ```
 
 - The export order is "**record the `case_exported` event first, then write files**", so the on-disk `events.jsonl` includes that export; "export → import → export again" yields a stable event sequence;
-- The completion marker `export.complete.json` holds `{ schemaVersion, caseId, complete, files, eventCount }`: it is written as **`complete: false` before any file is written** and rewritten to `complete: true` only after all five data files have landed — so **a stale marker never claims completeness for a half-written export** (when overwriting, the previous successful marker is downgraded before the new files are written). `scout_import` reads the marker's **`complete` field**, not merely whether the marker file exists; **`eventCount` matches the line count of `events.jsonl` only when `complete: true`** (after an interrupted export it records the event count that failed attempt expected) — read `complete`, do not compare `eventCount` alone; the marker's `files` and the `files` returned by `scout_export` are **the same key with different meanings** — the marker lists only the **five data files**, while `scout_export` returns the **six names** it wrote (the five data files plus the marker itself), and both are correct;
-- `scout_import` accepts a **legacy export with no completion marker**; when the marker is missing or says `complete: false`, the import still proceeds **as long as all five data files are present**, but the return value reports `complete: false` so the caller can decide whether to trust the snapshot (a brand-new export missing any of the five files — e.g. interrupted while writing `claims.json` — still fails hard);
+- The completion marker `export.complete.json` holds `{ schemaVersion, caseId, complete, files, eventCount }`: it is written as **`complete: false` before any file is written** and rewritten to `complete: true` only after all six data files have landed — so **a stale marker never claims completeness for a half-written export** (when overwriting, the previous successful marker is downgraded before the new files are written). `scout_import` reads the marker's **`complete` field**, not merely whether the marker file exists; **`eventCount` matches the line count of `events.jsonl` only when `complete: true`** (after an interrupted export it records the event count that failed attempt expected) — read `complete`, do not compare `eventCount` alone; the marker's `files` and the `files` returned by `scout_export` are **the same key with different meanings** — the marker lists only the **six data files**, while `scout_export` returns the **seven names** it wrote (the six data files plus the marker itself), and both are correct; `scout_export` also returns `manifest: [{ name, bytes, sha256 }]` and `totalBytes`, so export completeness can be verified outside the plugin;
+- `scout_import` accepts a **legacy export with no completion marker**; when the marker is missing or says `complete: false`, the import still proceeds **as long as all six data files are present**, but the return value reports `complete: false` so the caller can decide whether to trust the snapshot (a brand-new export missing any of the six data files — e.g. interrupted while writing `claims.json` — still fails hard);
 - **Whether a session restore rehydrates automatically depends on export completeness**: on a cache miss, **only a complete export** (completion marker `complete: true`) is lazily rehydrated, appending a `case_rehydrated` event, keeping a "case that appeared from nowhere" auditable; **a 0.9.0 export has no completion marker and is never auto-rehydrated** — restore it explicitly with `scout_import`. Alignment itself only runs on the `decide` path — it executes on the tools that recompute the decision (`scout_add_claim` / `scout_ingest` / `scout_search` / `scout_verify_identity` / `scout_verify_claim` / `scout_import`) and on lazy rehydration after a cache miss; rehydration is triggered by the **first tool call that touches the case** (`requireCase`), so after a cold start even a plain `scout_report` can carry one alignment, while `scout_start`, which only creates the case, does not reach it. The aligned values land in the in-memory case and in later exports on the first `decide`; **a third-party tool that reads `case.json` straight from disk, never passing through the plugin, sees no alignment**.
 
 ## Design boundaries
@@ -360,22 +374,22 @@ export.complete.json   since 0.9.1: completion marker (written as complete:false
 - Identity verification depends on E3 official sources; when gsxt and friends are unreachable, the report marks the item as unverified.
 - **Explicitly not in 0.9.1 or 0.9.2**: the client panel, custom session events, the `ctx.storageDomain` persistence rewrite, and scoring/ranking. See [CHANGELOG](CHANGELOG.md) for the reasons and boundaries; "custom session events would make the plugin's own sessions unreconstructable" is a hard constraint — see [product contract §5.1](docs/dsh-scout-product-contract.md).
 
-See [the product contract](docs/dsh-scout-product-contract.md) for the full MVP boundary and acceptance criteria. The first fixture is [Snapmaker HR Head](docs/fixtures/dsh-scout/snapmaker-hr-head.json).
+See [the product contract](docs/dsh-scout-product-contract.md) for the full MVP boundary and acceptance criteria, and the [0.9.5 direction design](docs/dsh-scout-0.9.5-direction.md) for this release's fix/optimize/add scope. The first fixture is [Snapmaker HR Head](docs/fixtures/dsh-scout/snapmaker-hr-head.json).
 
 ## Development
 
 ```sh
 pnpm install
 pnpm test                 # build + unit tests (decision defaults/evidence constraints/identity/session isolation/report rendering/export-import round-trip/auto-persist/questions/ingest-to-claim/multi-language/package contract)
-pnpm run check:release    # profile gate on four exact DSH versions + package-content check
+pnpm run check:release    # profile gate on five exact DSH versions + package-content check
 ```
 
-`test:profile` runs a **six-step real-host scenario chain** inside isolated profiles: create (`scout_start` + `scout_add_source` + `scout_add_claim`) → export (absolute `targetDir`, 6 files, completion marker `complete: true`) → cold restart (a second process on the same `DSH_HOME`/profile) → lazy rehydration (no `scout_import`; decision unchanged and `case_rehydrated` persisted) → cross-language import (an `en` profile imports the zh export; report and `report.md` CJK = 0) → uninstall (no registry residue), plus three negative controls: `output.schema` sensitivity, missing marker, and marker `complete:false`. A full run takes ~16 s and can be trimmed with `DSH_SCOUT_SMOKE_SKIP_CROSS_LANGUAGE` / `DSH_SCOUT_SMOKE_SKIP_REHYDRATION_CONTROL` / `DSH_SCOUT_SMOKE_SKIP_NEGATIVE_CONTROL`; every skip is reported in the PASS line as degraded coverage. **Still not covered** (spelled out in the script comments): the real LLM / agent loop and approval policy, relative paths (`agent` unset leaves `cwd` undefined, so the gate uses absolute paths only), `autoPersist`, a real process interruption (the torn export is reproduced by rewriting the marker), and the other 6 tools, which are asserted by registration only. `check:release` then re-runs the same gate on four exact DSH versions (reporting "out of declared range (expected)" separately from "in range but failing (regression)") and finally checks the packed contents.
+`test:profile` runs a **six-step real-host scenario chain** inside isolated profiles: create (`scout_start` + `scout_add_source` + `scout_add_claim`) → export (absolute `targetDir`, 7 names, completion marker `complete: true`) → cold restart (a second process on the same `DSH_HOME`/profile) → lazy rehydration (no `scout_import`; decision unchanged and `case_rehydrated` persisted) → cross-language import (an `en` profile imports the zh export; report and `report.md` CJK = 0) → uninstall (no registry residue), plus three negative controls: `output.schema` sensitivity, missing marker, and marker `complete:false`. A full run takes ~16 s and can be trimmed with `DSH_SCOUT_SMOKE_SKIP_CROSS_LANGUAGE` / `DSH_SCOUT_SMOKE_SKIP_REHYDRATION_CONTROL` / `DSH_SCOUT_SMOKE_SKIP_NEGATIVE_CONTROL`; every skip is reported in the PASS line as degraded coverage. **Still not covered** (spelled out in the script comments): the real LLM / agent loop and approval policy, relative paths (`agent` unset leaves `cwd` undefined, so the gate uses absolute paths only), `autoPersist`, a real process interruption (the torn export is reproduced by rewriting the marker), and the other 7 tools, which are asserted by registration only. `check:release` then re-runs the same gate on five exact DSH versions (reporting "out of declared range (expected)" separately from "in range but failing (regression)") and finally checks the packed contents.
 
 ## Roadmap
 
 - ✅ v0.1: evidence discipline, three-state decisions, structured report, session isolation
-- ✅ v0.2: five-file durable export + event stream + import/restore
+- ✅ v0.2: six-file durable export + event stream + import/restore
 - ✅ v0.3: configurable storage (`scoutDir` / `autoPersist`) + interview question generation (`scout_questions`)
 - ✅ v0.4: research ingestion (`scout_ingest`: batch-register search/page results, inferring source type and evidence level)
 - ✅ v0.5: company/role comparison (`scout_compare`: multi-case side-by-side report with merged questions)

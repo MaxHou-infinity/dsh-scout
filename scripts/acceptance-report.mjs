@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 0.9.4 acceptance run: drive a complete due-diligence case through the real
+ * 0.9.5 acceptance run: drive a complete due-diligence case through the real
  * plugin surface and assert that the exported artifact is a *complete* research
  * report.
  *
@@ -20,6 +20,8 @@
  * Usage: node scripts/acceptance-report.mjs [--keep]
  */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve as resolvePath } from 'node:path'
@@ -27,7 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { apply } from '../dist/index.js'
 
 const REPO_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..')
-const OUT_ROOT = join(REPO_ROOT, 'notes/acceptance-0.9.4')
+const OUT_ROOT = join(REPO_ROOT, 'notes/acceptance-0.9.5')
 const CASE_ID = 'liushu-tech-2026-11'
 const EXPORT_DIR = join(OUT_ROOT, CASE_ID)
 const KEEP = process.argv.includes('--keep')
@@ -522,8 +524,8 @@ async function main() {
     const body = text.slice(0, text.indexOf('## 附录 A · 来源表'))
     assert.doesNotMatch(body, /\bE[0-3]\b/, 'the reader-facing body must not expose evidence codes')
     assert.doesNotMatch(body, /src-\d+/, 'the reader-facing body must not expose source ids')
-    assert.doesNotMatch(body, /\b(verified|reported|inferred|contradicted|needs_verification|blocking|material|informational)\b/i,
-      'the reader-facing body must not expose internal enum values')
+    const internal = body.match(/\b(verified|reported|inferred|contradicted|needs_verification|blocking|material|informational)\b/i)
+    assert.equal(internal, null, `the reader-facing body must not expose internal enum values (got ${internal?.[0]} at ${internal?.index})`)
     assert.match(body, /已核验|有报道|推断|未知/)
     assert.match(text, /\| E3 \| 官方\/权威来源 \|/)
   })
@@ -534,8 +536,8 @@ async function main() {
     // day (a pinned literal turns this gate red on every later run).
     const evidenceDate = text.match(/证据截至：(\d{4}-\d{2}-\d{2})/)?.[1]
     assert.ok(evidenceDate, 'the report header must state its evidence date')
-    assert.match(text, new RegExp(`\\| src-1 \\| .* \\| 公开数据库 \\| 独立来源 \\| ${evidenceDate} \\|`))
-    assert.match(text, new RegExp(`\\| src-6 \\| .* \\| 政府/监管 \\| 官方/权威来源 \\| ${evidenceDate} \\|`))
+    assert.match(text, new RegExp(`\\| src-1 \\| .* \\| 公开数据库 \\| 独立来源 \\| [^|]+ \\| ${evidenceDate} \\| \\d+ \\|`))
+    assert.match(text, new RegExp(`\\| src-6 \\| .* \\| 政府/监管 \\| 官方/权威来源 \\| [^|]+ \\| ${evidenceDate} \\| \\d+ \\|`))
     assert.match(text, /## 附录 B · 主张台账[\s\S]*已核验 · 独立来源/)
     assert.match(text, /统一社会信用代码=src-1, src-2, src-5/)
   })
@@ -553,22 +555,43 @@ async function main() {
   })
   log(`report: ${report.decision}, ${report.coverage.length} dimensions, complete sections`)
 
+  check('the report is a complete, self-auditing dossier', () => {
+    assert.ok(report.completeness.score >= 50, `a research-complete case must score >= 50, got ${report.completeness.score}`)
+    assert.match(report.completeness.grade, /^[A-D]$/)
+    assert.equal(report.reportJson.schemaVersion, 'dsh-scout.report.v1')
+    assert.equal(report.reportJson.completeness.score, report.reportJson.audit.score)
+    for (const heading of [
+      '## 报告完整度',
+      '## 7. 决策依据（为什么是这个判断）',
+      '## 8. 证据质量（这份报告靠什么支撑）',
+      '## 9. 未知项（明确写出来）',
+      '## 10. 下一步行动（按优先级）',
+      '## 证据审计',
+      '## 附录 E · 事件时间线',
+    ]) {
+      assert.ok(text.includes(heading), `report is missing ${heading}`)
+    }
+    assert.ok(report.reportJson.evidence.sources.length === 12)
+    assert.ok(report.reportJson.nextActions.length >= 1, 'a VERIFY case must carry an executable next action')
+  })
+
   // 8. Export into the session workspace (the P0 path) and check the artifact.
   const exported = await call(tools, 'scout_export', { caseId: CASE_ID })
-  check('export writes six files into the workspace under the session policy', () => {
+  check('export writes seven names into the workspace under the session policy', () => {
     assert.equal(exported.persisted, true, exported.error ?? 'persist failed')
     assert.equal(exported.complete, true)
     assert.equal(exported.targetDir, EXPORT_DIR)
   })
   const files = await readdir(EXPORT_DIR)
-  check('export directory contains the five data files plus the marker', () => {
-    for (const name of ['case.json', 'sources.json', 'claims.json', 'events.jsonl', 'report.md', 'export.complete.json']) {
+  check('export directory contains the six data files plus the marker', () => {
+    for (const name of ['case.json', 'sources.json', 'claims.json', 'events.jsonl', 'report.md', 'report.json', 'export.complete.json']) {
       assert.ok(files.includes(name), `missing ${name}`)
     }
   })
   const marker = JSON.parse(await readFile(join(EXPORT_DIR, 'export.complete.json'), 'utf8'))
   const events = (await readFile(join(EXPORT_DIR, 'events.jsonl'), 'utf8')).trim().split('\n')
   const exportedReport = await readFile(join(EXPORT_DIR, 'report.md'), 'utf8')
+  const exportedReportJson = JSON.parse(await readFile(join(EXPORT_DIR, 'report.json'), 'utf8'))
   check('marker is complete and its eventCount matches events.jsonl', () => {
     assert.equal(marker.complete, true)
     assert.equal(marker.eventCount, events.length)
@@ -576,8 +599,19 @@ async function main() {
   check('exported report.md is byte-equal to scout_report output', () => {
     assert.equal(exportedReport, text, 'report.md must equal the scout_report artifact')
   })
+  check('report.json mirrors the dossier and the manifest hashes every file', () => {
+    assert.equal(exportedReportJson.schemaVersion, 'dsh-scout.report.v1')
+    assert.equal(exportedReportJson.case.caseId, CASE_ID)
+    assert.equal(exportedReportJson.completeness.score, report.completeness.score)
+    assert.equal(exported.manifest.length, 7)
+    assert.equal(exported.totalBytes, exported.manifest.reduce((total, entry) => total + entry.bytes, 0))
+    for (const entry of exported.manifest) {
+      const content = readFileSync(join(EXPORT_DIR, entry.name))
+      assert.equal(createHash('sha256').update(content).digest('hex'), entry.sha256, `manifest hash mismatch for ${entry.name}`)
+    }
+  })
   check('every export write carried the session sandbox policy', () => {
-    assert.ok(writes.length >= 7, 'marker false + 5 files + marker true')
+    assert.ok(writes.length >= 8, 'marker false + 6 files + marker true')
     assert.ok(writes.every(path => path.startsWith(EXPORT_DIR)), 'all writes stayed inside the export dir')
   })
 
@@ -601,7 +635,7 @@ async function main() {
 
   // 10. Summary artifact.
   const summary = [
-    '# 0.9.4 验收运行（acceptance-report.mjs）',
+    '# 0.9.5 验收运行（acceptance-report.mjs）',
     '',
     `- 运行时间：${new Date().toISOString()}`,
     `- case：${CASE_ID}（深圳市流数科技有限公司，岗位未指定）`,

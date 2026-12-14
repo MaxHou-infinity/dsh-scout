@@ -18,6 +18,7 @@ import {
 const ALL_TOOLS = [
   'scout_add_claim',
   'scout_add_source',
+  'scout_audit',
   'scout_compare',
   'scout_export',
   'scout_import',
@@ -163,11 +164,13 @@ test('mutation tools return a schema-valid compact envelope instead of the whole
 
   assertSchemaConforms(mounted, 'scout_start', value)
   assert.deepEqual(Object.keys(value).sort(), [
-    'caseId', 'changed', 'counts', 'decision', 'identity', 'nextActions', 'ok',
+    'caseId', 'changed', 'completeness', 'counts', 'decision', 'identity', 'nextActions', 'ok',
   ])
   assert.equal(value.changed.kind, 'case_started')
   assert.equal(value.decision, 'VERIFY')
   assert.deepEqual(value.counts, { sources: 0, claims: 0, verified: 0, open: 0 })
+  assert.ok(value.completeness.score <= 20)
+  assert.equal(value.completeness.grade, 'D')
 
   const content = renderOutput(mounted, 'scout_start', value)
   assert.ok(outputBytes(content) < 1024, `render was ${outputBytes(content)} bytes`)
@@ -214,6 +217,14 @@ test('scout_report stays the only tool that returns the full artifact', async ()
   assert.equal(value.decision, 'VERIFY')
   assert.match(value.report, /^# Example Co$/m)
   assert.match(value.report, /## 6\. 距离下一步还差什么/)
+  assert.equal(value.completeness.grade, 'D')
+  assert.match(value.report, /## 报告完整度/)
+  assert.match(value.report, /## 7\. 决策依据/)
+  assert.match(value.report, /## 10\. 下一步行动/)
+  assert.match(value.report, /## 附录 E · 事件时间线/)
+  assert.equal(value.reportJson.schemaVersion, 'dsh-scout.report.v1')
+  assert.equal(value.reportJson.completeness.score, value.completeness.score)
+  assert.ok(Array.isArray(value.audit.issues))
 })
 
 /* ------------------------------------------------------------------ *
@@ -246,11 +257,14 @@ test('exports and imports a case through the fs-backed tools, reporting the reso
   assert.equal(exported.complete, true)
   assert.equal(exported.targetDir, '/tmp/scout-cases/persisted')
   assert.deepEqual(exported.files, [
-    'case.json', 'sources.json', 'claims.json', 'events.jsonl', 'report.md', 'export.complete.json',
+    'case.json', 'sources.json', 'claims.json', 'events.jsonl', 'report.md', 'report.json', 'export.complete.json',
   ])
   for (const fileName of exported.files) {
     assert.ok(fs.store.has(`/tmp/scout-cases/persisted/${fileName}`), `missing ${fileName}`)
   }
+  assert.equal(exported.manifest.length, 7)
+  assert.equal(exported.totalBytes, exported.manifest.reduce((total, entry) => total + entry.bytes, 0))
+  assert.ok(exported.manifest.every(entry => /^[a-f0-9]{64}$/.test(entry.sha256)))
 
   const imported = await mounted.tools.get('scout_import').execute({
     caseId: 'persisted', sourceDir: '/tmp/scout-cases/persisted',
@@ -309,7 +323,9 @@ test('auto-persist reports success with the resolved directory on every mutation
   }, execFor())
 
   assertSchemaConforms(mounted, 'scout_start', started)
-  assert.deepEqual(started.persist, { persisted: true, targetDir: '/tmp/scout-cases/auto' })
+  assert.equal(started.persist.persisted, true)
+  assert.equal(started.persist.targetDir, '/tmp/scout-cases/auto')
+  assert.equal(started.persist.manifest.length, 7)
   assert.ok(fs.store.has('/tmp/scout-cases/auto/case.json'))
   assert.ok(fs.store.has('/tmp/scout-cases/auto/export.complete.json'))
   assert.match(fs.store.get('/tmp/scout-cases/auto/events.jsonl'), /"type":"case_exported"/)
@@ -814,7 +830,7 @@ test('the completion marker records the export it belongs to', async () => {
   const marker = JSON.parse(fs.store.get('/tmp/marker/export.complete.json'))
   assert.equal(marker.caseId, 'marker')
   assert.equal(marker.complete, true)
-  assert.deepEqual(marker.files, ['case.json', 'sources.json', 'claims.json', 'events.jsonl', 'report.md'])
+  assert.deepEqual(marker.files, ['case.json', 'sources.json', 'claims.json', 'events.jsonl', 'report.md', 'report.json'])
   const eventLines = fs.store.get('/tmp/marker/events.jsonl').trim().split('\n')
   assert.equal(marker.eventCount, eventLines.length, 'marker must describe the events it shipped with')
 })
@@ -1026,7 +1042,7 @@ test('export forwards the session sandbox policy to a confined filesystem backen
     targetDir: `${workspace}/cases/sandbox`,
   }, exec)
   assert.equal(exported.persisted, true)
-  assert.equal(writes.length, 7, 'marker false + five payload files + marker true')
+  assert.equal(writes.length, 8, 'marker false + six payload files + marker true')
   assert.ok(writes.every(item => item.policy.workspaceRoot === workspace), 'the session workspace root is forwarded')
 })
 

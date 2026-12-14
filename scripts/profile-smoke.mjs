@@ -8,7 +8,7 @@
  *      the profile patch layer's `config:` block is honored too (an absolute
  *      `scoutDir` and the deployment `language`), which is how every step below
  *      gets a deterministic base directory without touching the plugin;
- *   2. all twelve registered tools are mounted in the registry, `ctx.appExit`
+ *   2. all thirteen registered tools are mounted in the registry, `ctx.appExit`
  *      (launcher service) and the `fs` seam are available, and the plugin
  *      disposer runs on unload (`DSH_SCOUT_UNLOAD`);
  *   3. REAL TOOL CALLS through the public runtime API
@@ -39,7 +39,7 @@
  *                is `en`, and the ASCII user-authored subject survives verbatim;
  *        STEP 6  uninstall: after `dsh plugin remove dsh-scout` the composed
  *                config has no dsh-scout layer AND a real boot reports all
- *                twelve tools missing — no registry residue;
+ *                thirteen tools missing — no registry residue;
  *   4. NEGATIVE CONTROLS (each one is what keeps a green run from being vacuous):
  *        - OUTPUT-SCHEMA SENSITIVITY: the verifier registers a throw-away tool
  *          whose declared output schema is an object while its body returns a
@@ -51,7 +51,7 @@
  *        - COMPLETION MARKER, FALSE: the marker rewritten as `complete: false`
  *          (payload files still on disk) must be refused the same way, so
  *          existence alone is not being trusted.
- *      The two marker controls only count when their run mounted all twelve
+ *      The two marker controls only count when their run mounted all thirteen
  *      tools (asserted), otherwise they could pass because the plugin failed;
  *   5. DECISION STABILITY ACROSS THE BOUNDARY: the decision captured from the
  *      exported `case.json` equals the decision reported before the restart and
@@ -83,7 +83,7 @@
  *     deployment language differs), so "CJK = 0" can only hold when the whole
  *     artifact is factory prose. The zh `report.md` CJK > 0 control is what
  *     makes STEP 5 non-vacuous — without it an English-only plugin would pass;
- *   - six of the twelve tools are executed (`scout_start`, `scout_add_source`,
+ *   - six of the thirteen tools are executed (`scout_start`, `scout_add_source`,
  *     `scout_add_claim`, `scout_export`, `scout_report`, `scout_import`); the
  *     other six (`scout_ingest`, `scout_search`, `scout_compare`,
  *     `scout_questions`, `scout_verify_identity`, `scout_verify_claim`) are
@@ -132,7 +132,7 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
-const DSH_VERSION = process.env.DSH_VERSION ?? '0.2.0-rc.2'
+const DSH_VERSION = process.env.DSH_VERSION ?? '0.3.0-rc.1'
 /** Model-visible byte budget for a mutation-tool result (0.9.1 output contract). */
 const TOKEN_BUDGET_BYTES = 1024
 /** Set to 1 to downgrade an unavailable negative control to a loud warning. */
@@ -148,6 +148,7 @@ const REQUIRED_TOOLS = [
   'scout_start',
   'scout_add_source',
   'scout_add_claim',
+  'scout_audit',
   'scout_verify_identity',
   'scout_verify_claim',
   'scout_ingest',
@@ -158,7 +159,7 @@ const REQUIRED_TOOLS = [
   'scout_import',
   'scout_questions',
 ]
-/** The six-file export: five payload files plus the completion marker. */
+/** The seven-name export: six payload files plus the completion marker. */
 const EXPORT_MARKER_FILE = 'export.complete.json'
 const EXPORT_FILES = [
   'case.json',
@@ -166,6 +167,7 @@ const EXPORT_FILES = [
   'claims.json',
   'events.jsonl',
   'report.md',
+  'report.json',
   EXPORT_MARKER_FILE,
 ]
 /**
@@ -818,7 +820,7 @@ try {
       && exported.value.files.length === EXPORT_FILES.length
       && EXPORT_FILES.every(name => exported.value.files.includes(name)),
     () => describeCall(exportGate, [
-      `expected: value.files lists the six export files ${JSON.stringify(EXPORT_FILES)}`,
+      `expected: value.files lists the seven export files ${JSON.stringify(EXPORT_FILES)}`,
       `actual:   ${JSON.stringify(exported.value?.files)}`,
     ]),
   )
@@ -1072,7 +1074,7 @@ try {
     // a missing export directory rather than by the marker.
     const survivingPayload = (await readdir(zhExportDir)).sort()
     requireGate(
-      ['case.json', 'claims.json', 'events.jsonl', 'report.md', 'sources.json'].every(name => survivingPayload.includes(name)),
+      ['case.json', 'claims.json', 'events.jsonl', 'report.json', 'report.md', 'sources.json'].every(name => survivingPayload.includes(name)),
       [
         'marker control: the payload files did not survive the marker controls, so this run does',
         'not isolate the completion marker (a missing export directory would explain the refusal).',
@@ -1119,7 +1121,7 @@ try {
     profile: ZH_PROFILE,
     patch: patchVerifierOnlyPath,
     scenario: 'registry-only',
-    // All twelve tools are absent: one shared deadline is enough.
+    // All thirteen tools are absent: one shared deadline is enough.
     env: { DSH_SCOUT_GATE_WAIT_MS: '1500' },
   })
   assertRegistry(uninstalled, REQUIRED_TOOLS)
@@ -1165,7 +1167,7 @@ try {
   // human can compare it against the contract; only content/report-body presence
   // is enforced above, to avoid over-fitting this gate to one envelope revision.
   console.log(`  observed value keys: scout_start=${JSON.stringify(Object.keys(start.value ?? {}))} scout_report=${JSON.stringify(Object.keys(firstReport.value ?? {}))}${enCase ? ` en case.json keys=${JSON.stringify(Object.keys(enCase))}` : ''}`)
-  console.log('  not covered: no agent/LLM/approval path (agent unset ⇒ absolute dirs only), 6/12 tools executed, report asserted structurally, autoPersist stays false, token budget covers rendered content only')
+  console.log('  not covered: no agent/LLM/approval path (agent unset ⇒ absolute dirs only), 6/13 tools executed, report asserted structurally, autoPersist stays false, token budget covers rendered content only')
   for (const warning of warnings) console.warn(`  WARNING: ${warning}`)
 } catch (error) {
   if (error?.gateFailure) {

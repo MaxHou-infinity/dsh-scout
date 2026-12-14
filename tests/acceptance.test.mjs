@@ -61,6 +61,7 @@ import { CLAIM_DIMENSIONS, EXPORT_FILE_NAMES, scoutStrings } from '../dist/model
 const ALL_TOOLS = [
   'scout_add_claim',
   'scout_add_source',
+  'scout_audit',
   'scout_compare',
   'scout_export',
   'scout_import',
@@ -266,10 +267,10 @@ async function seedLoadedCase(harness, caseId, exec) {
 }
 
 /* ------------------------------------------------------------------ *
- * 1. Output schema is a real, compiled, enforced contract (12/12)
+ * 1. Output schema is a real, compiled, enforced contract (13/13)
  * ------------------------------------------------------------------ */
 
-test('all twelve tools publish a compiled JSON Schema that their own returned values satisfy', async () => {
+test('all thirteen tools publish a compiled JSON Schema that their own returned values satisfy', async () => {
   const fs = new MemoryFs()
   const harness = createHarness({ services: { fs, web: webStub(['https://example.com/found']) } })
   assert.deepEqual([...harness.tools.keys()].sort(), ALL_TOOLS)
@@ -321,6 +322,7 @@ test('all twelve tools publish a compiled JSON Schema that their own returned va
     confidenceNote: 'Two sources.', nextAction: 'Keep.',
   }, exec))
   values.set('scout_report', await call(harness, 'scout_report', { caseId: 'a' }, exec))
+  values.set('scout_audit', await call(harness, 'scout_audit', { caseId: 'a' }, exec))
   values.set('scout_questions', await call(harness, 'scout_questions', { caseId: 'a' }, exec))
   values.set('scout_compare', await call(harness, 'scout_compare', { caseIds: 'a,b' }, exec))
   values.set('scout_export', await call(harness, 'scout_export', { caseId: 'a', targetDir: '/export/a' }, exec))
@@ -472,6 +474,7 @@ test('the 1 KB render budget holds even against adversarial caller-supplied text
     decision: 'VERIFY',
     identity: 'needs_verification',
     counts: { sources: 1, claims: 4, verified: 0, open: 4 },
+    completeness: { score: 25, grade: 'D', gaps: [], gapText: '主体尚未核验' },
     changed: { kind: 'case_imported', ids: ['案'.repeat(60)] },
     nextActions: ['中'.repeat(500), '中'.repeat(500), '中'.repeat(500)],
     sourceDir: '/目'.repeat(200),
@@ -495,6 +498,7 @@ test('the 1 KB render budget holds even against adversarial caller-supplied text
     decision: 'VERIFY',
     identity: 'needs_verification',
     counts: { sources: 1, claims: 4, verified: 0, open: 4 },
+    completeness: { score: 25, grade: 'D', gaps: [], gapText: '主体尚未核验' },
     changed: { kind: 'case_imported', ids: ['B'.repeat(200)] },
     nextActions: Array.from({ length: 6 }, () => 'C'.repeat(140)),
     sourceDir: '/D'.repeat(160),
@@ -683,7 +687,7 @@ test('the export marker, events.jsonl, report.md and case.json agree with the ca
   const marker = JSON.parse(fs.read(`/export/agree/${EXPORT_MARKER_FILE}`))
   assert.equal(marker.schemaVersion, 'dsh-scout.export.v1')
   assert.equal(marker.caseId, 'agree')
-  assert.deepEqual(marker.files, [...EXPORT_FILE_NAMES], 'the marker lists the five data files, not itself')
+  assert.deepEqual(marker.files, [...EXPORT_FILE_NAMES], 'the marker lists the six data files, not itself')
   assert.equal(marker.eventCount, events.length, 'the marker event count must match events.jsonl')
 
   const caseJson = JSON.parse(fs.read('/export/agree/case.json'))
@@ -787,12 +791,12 @@ test('a write that fails part-way leaves a torn export that is rejected or hones
   assert.equal(JSON.parse(earlyFs.read('/scout/torn-early/export.complete.json')).complete, true)
   // The retry brackets the payload with the marker: downgrade first, close last.
   assert.deepEqual(
-    earlyFs.writeOrder.slice(-7),
+    earlyFs.writeOrder.slice(-(EXPORT_FILE_NAMES.length + 2)),
     [EXPORT_MARKER_FILE, ...EXPORT_FILE_NAMES, EXPORT_MARKER_FILE],
     'the marker must be written both before and after the payload',
   )
 
-  // (b) Interrupted on the closing marker write: all five data files exist, the
+  // (b) Interrupted on the closing marker write: all six data files exist, the
   // marker still says `complete: false`, and that is the only thing that says so.
   const lateFs = new MemoryFs()
   const late = createHarness({ config: { scoutDir: '/scout' }, services: { fs: lateFs } })
@@ -1023,7 +1027,7 @@ test('rehydration requires a completion marker asserting complete:true and refus
 
 test('services mounted after apply() are used, a replaced provider wins, and disposal removes every registration', async () => {
   const harness = createHarness()
-  assert.equal(harness.tools.size, 12, 'tools register even with no host service present')
+  assert.equal(harness.tools.size, 13, 'tools register even with no host service present')
   assert.deepEqual(harness.injections.map(entry => entry.dependencies), [['commands'], ['skills']])
 
   const exec = execFor('late', '/session/cwd')
@@ -1203,7 +1207,7 @@ test('scout_ingest drafts its claim notes in the deployment language', async () 
   assert.equal(CJK.test(chinese.report), true)
 })
 
-test('the default zh-CN report keeps its shipped bytes and adds the 0.9.4 blocks', async () => {
+test('the default zh-CN report keeps its shipped bytes and adds the 0.9.5 dossier blocks', async () => {
   const defaults = new Config({})
   assert.equal(defaults.language, 'zh-CN')
   assert.equal(defaults.scoutDir, 'dsh-scout')
@@ -1221,16 +1225,23 @@ test('the default zh-CN report keeps its shipped bytes and adds the 0.9.4 blocks
     report.report.split('\n').filter(line => line.startsWith('## ')),
     [
       '## 30 秒结论',
+      '## 报告完整度',
       '## 1. 公司与主体（已确认）',
       '## 2. 已确认的事实（阶段：可直接使用）',
       '## 3. 线索与待确认（阶段：先别当事实）',
       '## 4. 风险与红旗（阶段：已识别）',
       '## 5. 面试问题（按主题，最多 12 条）',
       '## 6. 距离下一步还差什么',
+      '## 7. 决策依据（为什么是这个判断）',
+      '## 8. 证据质量（这份报告靠什么支撑）',
+      '## 9. 未知项（明确写出来）',
+      '## 10. 下一步行动（按优先级）',
+      '## 证据审计',
       '## 附录 A · 来源表',
       '## 附录 B · 主张台账（技术可追溯）',
       '## 附录 C · 调查覆盖度',
       '## 附录 D · 术语表',
+      '## 附录 E · 事件时间线',
     ],
   )
   assert.match(report.report, /^> 岗位：HR Head ｜ 地点：未指定 ｜ 判断：继续核验（VERIFY）$/m)
@@ -1726,7 +1737,7 @@ test('T-C · one release literal across the exported constant, package.json and 
   // would assert nothing. This literal is the third, independent statement, so a
   // bump that updates the manifest but forgets the constant (or vice versa)
   // fails here instead of shipping a mislabelled build.
-  const RELEASE_VERSION = '0.9.4'
+  const RELEASE_VERSION = '0.9.5'
 
   assert.equal(PLUGIN_VERSION, RELEASE_VERSION, 'the exported constant must be the release literal')
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
