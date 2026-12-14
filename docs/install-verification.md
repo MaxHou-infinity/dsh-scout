@@ -134,7 +134,7 @@
 
 **环境**：默认 `DSH_VERSION=0.3.0-rc.2`；隔离临时 `DSH_HOME`（`mkdtemp`，`finally` 删除）；全程只用绝对 `scoutDir` / `targetDir`；全量约 16 秒（M 系列 Mac、pnpm store 已热）。
 
-**它明确覆盖不到的**（脚本头部逐条写明）：真实 LLM / agent loop 与 approval 策略、相对路径（`agent` 未设置时 `cwd` 为 `undefined`）、`autoPersist`、真实进程中断（撕裂导出靠改写标记复现）、其余 6 个工具仅断言注册、`report.md` / `case.json` 只做结构断言（没有 golden 文件）。
+**它明确覆盖不到的**（脚本头部逐条写明）：真实 LLM / agent loop 与 approval 策略、相对路径（`agent` 未设置时 `cwd` 为 `undefined`）、`autoPersist`、真实进程中断（撕裂导出靠改写标记复现）、其余 7 个工具仅断言注册、`report.md` / `case.json` 只做结构断言（没有 golden 文件）。
 
 ### Lane C 与 Lane D 的差异
 

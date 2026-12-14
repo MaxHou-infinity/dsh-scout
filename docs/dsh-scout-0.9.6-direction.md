@@ -1,8 +1,8 @@
 # dsh-scout 0.9.6 方向设计：最新宿主认证与可复现的导出
 
-状态：已定义，开发中  
-基线：`main@9bc025f`（0.9.5 的发布事实与阻塞记录之后）  
-目标版本：0.9.6  
+状态：已定义，开发中
+基线：`main@9bc025f`（0.9.5 的发布事实与阻塞记录之后）
+目标版本：0.9.6
 日期：2026-12-14
 
 ## 1. 为什么是 0.9.6
@@ -56,8 +56,8 @@
 ### F2 · G1 关闭：决策理由在创建时就是规范值
 
 - `createCase()` 改为产出与 `decideCase()` 同一套规范决策（理由 +
-  `decisionReasonCode`），删除只服务于“初始措辞”的
-  `defaults.initialDecisionReason` 文案与类型字段。
+  `decisionReasonCode`）；`defaults.initialDecisionReason` 不再被任何内建路径读取，
+  只保留为值为规范理由的 `@deprecated` 别名，避免破坏公开 `ScoutStrings` 类型消费者。
 - `scout_start` 的模型可见理由从「尚未完成公司主体和岗位授权核验。」变成
   「公司主体仍未核验，不能直接推进。」（en 文案同步）；`decision` 仍是
   `VERIFY`，不改变判定规则。

@@ -17,7 +17,7 @@
 
 ### Changed
 
-- **新案例从创建起就是规范决策**：`createCase()` 改为调用 `decideCase()` 产出理由与 `decisionReasonCode`，并删除 `defaults.initialDecisionReason` 两套文案。`scout_start` 首次返回即带 `decisionReasonCode: "identity"`；模型可见理由从「尚未完成公司主体和岗位授权核验。」改为「公司主体仍未核验，不能直接推进。」（英文同步），`decision` 仍为 `VERIFY`，判定规则不变。
+- **新案例从创建起就是规范决策**：`createCase()` 改为调用 `decideCase()` 产出理由与 `decisionReasonCode`；`defaults.initialDecisionReason` 不再被任何内建路径读取，只保留为值为规范理由的 `@deprecated` 别名，兼容公开 `ScoutStrings` 类型的既有消费者。`scout_start` 首次返回即带 `decisionReasonCode: "identity"`；模型可见理由从「尚未完成公司主体和岗位授权核验。」改为「公司主体仍未核验，不能直接推进。」（英文同步），`decision` 仍为 `VERIFY`，判定规则不变。
 - **开发依赖对齐最新宿主**：`@deepseek-ai/dsh-tools` 由 `0.3.0-rc.1` 升到 `0.3.0-rc.2`；声明的 `engines.dsh` 与工具 peer 范围保持 `>=0.1.0-rc.6 <0.4.0-0`，不缩窄旧版回归面。`pnpm-workspace.yaml` 记录 pnpm 的 `minimumReleaseAgeExclude`，允许 CI 在 rc.2 刚发布后解析该精确版本。
 - **工具说明与文档纠正**：`scout_export` 描述由「五文件」改为六文件并说明最终标记的完整性清单；`scout_import` 改称「导出目录」，不再写死五文件。README / README.en / 产品契约 / 安装 checklist 的当前版本、运行时版本与矩阵同步更新；README 路线图补齐 0.9.3–0.9.6。
 

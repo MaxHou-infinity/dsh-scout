@@ -1199,6 +1199,7 @@ test('imports a legacy five-file export without the new optional fields', () => 
 
 test('G1: a fresh case has the same canonical decision fields before and after a cold round-trip', () => {
   const zh = scoutStrings('zh-CN')
+  assert.equal(zh.defaults.initialDecisionReason, zh.decisionReasons.identity, 'the deprecated alias must carry the canonical wording')
   const fresh = createCase({ caseId: 'fresh-g1', companyName: 'Example Co', roleTitle: 'HR Head' })
   const redecided = decideCase(fresh)
 
