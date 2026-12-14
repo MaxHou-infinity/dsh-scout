@@ -46,7 +46,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
 
 /** Release anchor: hardcoded on purpose, so a forgotten bump cannot pass. */
-const RELEASE_VERSION = '0.9.5'
+const RELEASE_VERSION = '0.9.6'
 /** Model-facing byte budget the README states for a compact render. */
 const RENDER_BUDGET_BYTES = 1024
 /** The `/scout status` usage line, quoted from `src/index.ts`. */
@@ -368,41 +368,41 @@ function runShippedGuard(root) {
 
 /** Stale exact references the shipped guard must report, with its own diagnostic. */
 const GUARD_MUTATIONS = [
-  { id: 'install operand', from: 'add dsh-scout@0.9.5', to: 'add dsh-scout@0.9.2', line: true },
-  { id: 'standalone specifier', from: '\ndsh-scout@0.9.5\n', to: '\ndsh-scout@0.9.2\n', line: true },
-  { id: 'tarball name', from: '# 生成 dsh-scout-0.9.5.tgz', to: '# 生成 dsh-scout-0.9.2.tgz', line: true },
+  { id: 'install operand', from: 'add dsh-scout@0.9.6', to: 'add dsh-scout@0.9.2', line: true },
+  { id: 'standalone specifier', from: '\ndsh-scout@0.9.6\n', to: '\ndsh-scout@0.9.2\n', line: true },
+  { id: 'tarball name', from: '# 生成 dsh-scout-0.9.6.tgz', to: '# 生成 dsh-scout-0.9.2.tgz', line: true },
   {
     id: 'git install ref',
-    from: 'github:MaxHou-infinity/dsh-scout#v0.9.5',
+    from: 'github:MaxHou-infinity/dsh-scout#v0.9.6',
     to: 'github:MaxHou-infinity/dsh-scout#v0.9.2',
     line: true,
   },
-  { id: 'status banner', from: '`· dsh-scout 0.9.5`', to: '`· dsh-scout 0.9.2`', line: true },
-  { id: 'release tag claim', from: '本次发布创建 `v0.9.5`', to: '本次发布创建 `v0.9.2`', line: true },
-  { id: 'compatibility key', from: '"dsh-scout@0.9.5": ["0.2.1-rc.5"]', to: '"dsh-scout@0.9.2": ["0.2.0-rc.2"]', line: true },
-  { id: 'success-criteria token', from: '标题旁带 `v0.9.5`', to: '标题旁带 `v0.9.2`', line: true },
+  { id: 'status banner', from: '`· dsh-scout 0.9.6`', to: '`· dsh-scout 0.9.2`', line: true },
+  { id: 'release tag claim', from: '本次发布创建 `v0.9.6`', to: '本次发布创建 `v0.9.2`', line: true },
+  { id: 'compatibility key', from: '"dsh-scout@0.9.6": ["0.2.1-rc.5"]', to: '"dsh-scout@0.9.2": ["0.2.0-rc.2"]', line: true },
+  { id: 'success-criteria token', from: '标题旁带 `v0.9.6`', to: '标题旁带 `v0.9.2`', line: true },
   { id: 'section anchor reworded', from: '### 装上了吗（成功判据）', to: '### 装上了吗？（成功判据）', line: false },
   // Round-2 fail-closed policy: a range or comparison in a live position is a
   // version claim the guard cannot evaluate, so it must be reported rather than
   // waved through (the F-1 fix).
-  { id: 'caret range, standalone', from: '\ndsh-scout@0.9.5\n', to: '\ndsh-scout@^0.9.2\n', line: true },
-  { id: 'comparator range, standalone', from: '\ndsh-scout@0.9.5\n', to: '\ndsh-scout@>=0.9.2\n', line: true },
-  { id: 'tilde range, install operand', from: 'add dsh-scout@0.9.5', to: 'add dsh-scout@~0.9.2', line: true },
-  { id: 'equals range, install operand', from: 'add dsh-scout@0.9.5', to: 'add dsh-scout@=0.9.2', line: true },
-  { id: 'partial version, standalone', from: '\ndsh-scout@0.9.5\n', to: '\ndsh-scout@0.9\n', line: true },
-  { id: 'wildcard, standalone', from: '\ndsh-scout@0.9.5\n', to: '\ndsh-scout@*\n', line: true },
+  { id: 'caret range, standalone', from: '\ndsh-scout@0.9.6\n', to: '\ndsh-scout@^0.9.2\n', line: true },
+  { id: 'comparator range, standalone', from: '\ndsh-scout@0.9.6\n', to: '\ndsh-scout@>=0.9.2\n', line: true },
+  { id: 'tilde range, install operand', from: 'add dsh-scout@0.9.6', to: 'add dsh-scout@~0.9.2', line: true },
+  { id: 'equals range, install operand', from: 'add dsh-scout@0.9.6', to: 'add dsh-scout@=0.9.2', line: true },
+  { id: 'partial version, standalone', from: '\ndsh-scout@0.9.6\n', to: '\ndsh-scout@0.9\n', line: true },
+  { id: 'wildcard, standalone', from: '\ndsh-scout@0.9.6\n', to: '\ndsh-scout@*\n', line: true },
   // The section contract now sees `@`-prefixed prose tokens (the F-2 fix), and a
   // correct pin on the same line no longer hides a stale bare token (F-3).
   {
     id: 'stale @-pin in section prose',
-    from: '**打开它的详情页**，标题旁带 `v0.9.5`',
-    to: '安装 `dsh-scout@0.9.2` 后，**打开它的详情页**，标题旁带 `v0.9.5`',
+    from: '**打开它的详情页**，标题旁带 `v0.9.6`',
+    to: '安装 `dsh-scout@0.9.2` 后，**打开它的详情页**，标题旁带 `v0.9.6`',
     line: true,
   },
   {
     id: 'correct pin plus stale token on one section line',
-    from: '1. **侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.5`',
-    to: '1. i dsh-scout@0.9.5 后打开详情页，标题旁带 `v0.9.2`',
+    from: '1. **侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.6`',
+    to: '1. i dsh-scout@0.9.6 后打开详情页，标题旁带 `v0.9.2`',
     line: true,
   },
 ]
@@ -485,9 +485,9 @@ test('V5 · every live version reference in both READMEs is the released version
     for (const kind of ['tarball', 'git ref', 'status banner', 'release tag claim', 'install pin']) {
       assert.ok(kinds.has(kind), `${file}: no "${kind}" reference found; the install docs lost a pinned form`)
     }
-    // Non-vacuity with a measured shape: the 0.9.5 install chapter carries nine
+    // Non-vacuity with a measured shape: the 0.9.6 install chapter carries nine
     // exact live references (four install pins, two tarball names, one git ref,
-    // one status banner, one tag claim, plus the npm-blocker note) and one
+    // one status banner, one tag claim, plus the release-status tarball name) and one
     // intentional placeholder.
     assert.equal(references.length, 9, `${file}: expected nine exact live references`)
     all.push(...references)
@@ -565,8 +565,8 @@ test('V6 · the frozen 0.9.2 statements survive the 0.9.3 README rewrite', () =>
     ['README.md', 'MAX_RENDER_BYTES = 1024'],
     ['README.md', '含省略号的整串也不会超过 1024 B'],
     ['README.en.md', 'never exceeds 1024 B'],
-    // G1 stays a documented boundary in the shipped contract.
-    ['docs/dsh-scout-product-contract.md', '已知边界 G1'],
+    // 0.9.6 closed the long-standing reason-wording boundary.
+    ['docs/dsh-scout-product-contract.md', 'G1 已在 0.9.6 修复'],
   ]
   for (const [file, phrase] of frozen) {
     assert.ok(readText(file).includes(phrase), `${file}: the frozen 0.9.2 statement is missing: ${phrase}`)
@@ -575,7 +575,7 @@ test('V6 · the frozen 0.9.2 statements survive the 0.9.3 README rewrite', () =>
   // this release: a second "当前版本" would mean a stale marker survived.
   const contracts = readText('docs/dsh-scout-product-contract.md')
   assert.equal(contracts.split('当前版本').length - 1, 1, 'the product contract must name exactly one current version')
-  assert.match(contracts, /v0\.9\.5（当前版本）/, 'the current-version marker must be 0.9.5')
+  assert.match(contracts, /v0\.9\.6（当前版本）/, 'the current-version marker must be 0.9.6')
 })
 
 /* ------------------------------------------------------------------ *
@@ -596,7 +596,7 @@ test('V9 · the verified-version-matrix and CHANGELOG agree on the release state
   const SEMVER = String.raw`\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?`
   const esc = (value) => value.replace(/\./g, '\\.')
   const HEADINGS = [/^#{2,4}\s*已实测版本矩阵$/, /^#{2,4}\s*Verified version matrix$/]
-  const RELEASE_SENTENCE = [/实测通过/, /passed on (four|five)/]
+  const RELEASE_SENTENCE = [/实测通过/, /passed on (four|five|six)/]
   const CLOSING = /故更新为本版本|so the table is updated to this version/
   /** Does `text` present exactly `version` as published (within one clause)? */
   const claimsPublishedBy = (text, version) => {
@@ -760,9 +760,9 @@ test('V9 · the verified-version-matrix and CHANGELOG agree on the release state
   ].join('\n')
 
   const publishedFixture = matrixFixture({ header: '0.9.3（已发布）结果', closingPublished: true })
-  const candidateFixture = matrixFixture({ sentence: '0.9.5', header: '0.9.5（候选 tarball）结果', closing: '0.9.5', closingPublished: false })
+  const candidateFixture = matrixFixture({ sentence: '0.9.6', header: '0.9.6（候选 tarball）结果', closing: '0.9.6', closingPublished: false })
   assert.deepEqual(matrixProblems('README.fixture.md', publishedFixture, '0.9.3', 'published'), [], 'published shape must pass')
-  assert.deepEqual(matrixProblems('README.fixture.md', candidateFixture, '0.9.5', 'candidate'), [], 'candidate shape must pass')
+  assert.deepEqual(matrixProblems('README.fixture.md', candidateFixture, '0.9.6', 'candidate'), [], 'candidate shape must pass')
 
   const staleMatrix = [
     ['header back to candidate', matrixFixture({ header: '0.9.3（候选 tarball）结果', closingPublished: true }), '0.9.3', 'published', 1],
@@ -777,8 +777,8 @@ test('V9 · the verified-version-matrix and CHANGELOG agree on the release state
       'published',
       1,
     ],
-    ['candidate header claims publication', matrixFixture({ sentence: '0.9.5', header: '0.9.5（已发布）结果', closing: '0.9.5', closingPublished: false }), '0.9.5', 'candidate', 1],
-    ['candidate closing claims publication', matrixFixture({ sentence: '0.9.5', header: '0.9.5（候选 tarball）结果', closing: '0.9.5', closingPublished: true }), '0.9.5', 'candidate', 1],
+    ['candidate header claims publication', matrixFixture({ sentence: '0.9.6', header: '0.9.6（已发布）结果', closing: '0.9.6', closingPublished: false }), '0.9.6', 'candidate', 1],
+    ['candidate closing claims publication', matrixFixture({ sentence: '0.9.6', header: '0.9.6（候选 tarball）结果', closing: '0.9.6', closingPublished: true }), '0.9.6', 'candidate', 1],
   ]
   for (const [label, fixture, version, state, minimum] of staleMatrix) {
     const problems = matrixProblems('README.fixture.md', fixture, version, state)
@@ -808,7 +808,7 @@ test('V9 · the verified-version-matrix and CHANGELOG agree on the release state
   }
 
   assert.deepEqual(changelogProblems(changelogFixture('0.9.3'), '0.9.3', 'published'), [], 'published CHANGELOG shape must pass')
-  assert.deepEqual(changelogProblems(changelogFixture('0.9.5', { pending: true }), '0.9.5', 'candidate'), [], 'candidate CHANGELOG shape must pass')
+  assert.deepEqual(changelogProblems(changelogFixture('0.9.6', { pending: true }), '0.9.6', 'candidate'), [], 'candidate CHANGELOG shape must pass')
   const staleChangelog = [
     ['entry still says 待发布', changelogFixture('0.9.3', { pending: true }), '0.9.3', 'published', 1],
     ['tarball name removed', changelogFixture('0.9.3', { parts: { tarball: false } }), '0.9.3', 'published', 1],
@@ -816,7 +816,7 @@ test('V9 · the verified-version-matrix and CHANGELOG agree on the release state
     ['integrity removed', changelogFixture('0.9.3', { parts: { integrity: false } }), '0.9.3', 'published', 1],
     ['run id removed', changelogFixture('0.9.3', { parts: { run: false } }), '0.9.3', 'published', 1],
     ['release tag removed', changelogFixture('0.9.3', { parts: { tag: false } }), '0.9.3', 'published', 1],
-    ['candidate entry carries release metadata', changelogFixture('0.9.5', { pending: true, parts: { shasum: true } }), '0.9.5', 'candidate', 1],
+    ['candidate entry carries release metadata', changelogFixture('0.9.6', { pending: true, parts: { shasum: true } }), '0.9.6', 'candidate', 1],
   ]
   for (const [label, fixture, version, state, minimum] of staleChangelog) {
     const problems = changelogProblems(fixture, version, state)
@@ -860,8 +860,8 @@ test('V7 · the install checklist cites this repository accurately', () => {
 
   // Lane C's default host version is the one the smoke script defaults to.
   const smoke = readText('scripts/profile-smoke.mjs')
-  assert.match(smoke, /process\.env\.DSH_VERSION \?\? '0\.3\.0-rc\.1'/, 'the smoke gate default host version')
-  assert.ok(checklist.includes('`0.3.0-rc.1`'), 'the checklist must state the default host version it measures')
+  assert.match(smoke, /process\.env\.DSH_VERSION \?\? '0\.3\.0-rc\.2'/, 'the smoke gate default host version')
+  assert.ok(checklist.includes('`0.3.0-rc.2`'), 'the checklist must state the default host version it measures')
 })
 
 /* ------------------------------------------------------------------ *
@@ -904,14 +904,14 @@ test('V8 · the release preflight guards the READMEs and fails before the expens
     assert.equal(clean.code, 0, `the frozen tree must pass the preflight:\n${clean.output}`)
     assert.match(
       clean.output,
-      /readme release references: \d+ checked \(\d+ inside the success-criteria section\), all pinned to 0\.9\.5/,
+      /readme release references: \d+ checked \(\d+ inside the success-criteria section\), all pinned to 0\.9\.6/,
       'the preflight must report what it checked, including the section scan',
     )
     assert.ok(existsSync(log), 'the clean run must reach the stubbed npm gate')
 
     const staleRoot = stageGuardCopy(join(workspace, 'stale'))
     const stalePath = join(staleRoot, 'README.md')
-    writeFileSync(stalePath, readFileSync(stalePath, 'utf8').replace('add dsh-scout@0.9.5', 'add dsh-scout@0.9.2'))
+    writeFileSync(stalePath, readFileSync(stalePath, 'utf8').replace('add dsh-scout@0.9.6', 'add dsh-scout@0.9.2'))
     rmSync(log, { force: true })
     const stale = runShippedPreflight(staleRoot, stub, log)
     assert.notEqual(stale.code, 0, 'a stale exact pin must fail the preflight')

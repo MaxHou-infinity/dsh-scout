@@ -71,6 +71,7 @@ const DEFAULT_VERIFIED_DSH_VERSIONS = [
   '0.2.0-rc.2',
   '0.2.1-alpha.2',
   '0.3.0-rc.1',
+  '0.3.0-rc.2',
 ]
 const ALLOW_OUT_OF_RANGE = process.env.DSH_ALLOW_OUT_OF_RANGE === '1'
 const command = name => process.platform === 'win32' ? `${name}.cmd` : name

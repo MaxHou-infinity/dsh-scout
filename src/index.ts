@@ -73,12 +73,12 @@ export const inject = ['tools']
  * to load never runs at all, so "is it loaded, and which version?" is answered
  * by the settings plugin list instead.
  */
-export const PLUGIN_VERSION = '0.9.5'
+export const PLUGIN_VERSION = '0.9.6'
 
 export interface Config {
   /** Default directory for case exports; case files land under `<scoutDir>/<caseId>/`. */
   scoutDir?: string
-  /** Persist the five-file export after every mutation when `scoutDir` is set. */
+  /** Persist the six-file export after every mutation when `scoutDir` is set. */
   autoPersist?: boolean
   /** Trusted authority host suffixes used by the E3 evidence policy. */
   authorityHostSuffixes?: readonly string[]
@@ -809,7 +809,7 @@ export function apply(ctx: Context, config: Config = {}) {
   }
 
   /**
-   * Write the five export files plus the completion marker.
+   * Write the six payload files plus the completion marker.
    *
    * The marker is invalidated *before* the payload is touched and only
    * re-asserted after every payload file landed, so an interrupted export can
@@ -825,12 +825,24 @@ export function apply(ctx: Context, config: Config = {}) {
   ): Promise<PersistView> => {
     try {
       const files = exportCaseFiles(scoutCase, { language })
-      const marker = (complete: boolean) => `${JSON.stringify({
+      const marker = (
+        complete: boolean,
+        integrity?: { files: ExportManifestEntry[]; totalBytes: number },
+      ) => `${JSON.stringify({
         schemaVersion: EXPORT_MARKER_SCHEMA,
         caseId: scoutCase.caseId,
         complete,
         files: [...EXPORT_FILE_NAMES],
         eventCount: (scoutCase.events ?? []).length,
+        ...(complete && integrity
+          ? {
+            integrity: {
+              algorithm: 'sha256',
+              files: integrity.files,
+              totalBytes: integrity.totalBytes,
+            },
+          }
+          : {}),
       }, null, 2)}\n`
       let absoluteDir: string | undefined
       const manifest = new Map<string, ExportManifestEntry>()
@@ -846,10 +858,18 @@ export function apply(ctx: Context, config: Config = {}) {
         })
       }
       await write(EXPORT_MARKER_FILE, marker(false))
+      const payloadManifest: ExportManifestEntry[] = []
       for (const fileName of EXPORT_FILE_NAMES) {
         await write(fileName, files[fileName])
+        payloadManifest.push(manifest.get(fileName)!)
       }
-      await write(EXPORT_MARKER_FILE, marker(true))
+      // The final marker carries the hashes of the six payload files. The
+      // marker cannot hash itself; it is the trust anchor left on disk so the
+      // export can still be checked after the tool result has left context.
+      await write(EXPORT_MARKER_FILE, marker(true, {
+        files: payloadManifest,
+        totalBytes: payloadManifest.reduce((total, entry) => total + entry.bytes, 0),
+      }))
       const entries = [...manifest.values()]
       return {
         persisted: true,
@@ -1542,10 +1562,10 @@ export function apply(ctx: Context, config: Config = {}) {
 
     yield ctx.tools.register(defineTool({
       name: 'scout_export',
-      description: 'Persist a dsh-scout case as the durable five-file export (case.json, sources.json, claims.json, events.jsonl, report.md) plus a completion marker. targetDir is optional and defaults to the configured scoutDir (or ./dsh-scout) plus the case id. The returned targetDir is the resolved absolute directory.',
+      description: 'Persist a dsh-scout case as the durable six-file export (case.json, sources.json, claims.json, events.jsonl, report.md, report.json) plus a completion marker whose final form carries a SHA-256 manifest of those six files. targetDir is optional and defaults to the configured scoutDir (or ./dsh-scout) plus the case id. The returned targetDir is the resolved absolute directory.',
       parameters: {
         caseId: { type: 'string', required: true, description: 'Existing case identifier.' },
-        targetDir: { type: 'string', description: 'Directory path to write the five export files into; defaults to <scoutDir>/<caseId>.' },
+        targetDir: { type: 'string', description: 'Directory path to write the six export files into; defaults to <scoutDir>/<caseId>.' },
       },
       output: {
         schema: {
@@ -1637,10 +1657,10 @@ export function apply(ctx: Context, config: Config = {}) {
 
     yield ctx.tools.register(defineTool({
       name: 'scout_import',
-      description: 'Restore a dsh-scout case from a five-file export directory, then recompute its decision. Exports written before 0.9.1 have no completion marker: they still import, but `complete` reports false.',
+      description: 'Restore a dsh-scout case from an export directory, then recompute its decision. Exports written before 0.9.1 have no completion marker: they still import, but `complete` reports false.',
       parameters: {
         caseId: { type: 'string', required: true, description: 'Case identifier to restore; must match the exported case.json.' },
-        sourceDir: { type: 'string', required: true, description: 'Directory path containing the five export files.' },
+        sourceDir: { type: 'string', required: true, description: 'Directory path containing the export files.' },
       },
       output: mutationOutput(),
       async execute(args, exec) {

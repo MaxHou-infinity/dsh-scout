@@ -49,6 +49,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { assertSupportedJsonSchema, validateJsonSchemaValue } from '@deepseek-ai/dsh-tools'
 import { Config, PLUGIN_VERSION, apply } from '../dist/index.js'
@@ -635,6 +636,7 @@ test('an interrupted overwrite downgrades the completion marker instead of leavi
   const tornMarker = JSON.parse(fs.read('/auto/gen/export.complete.json'))
   const eventsOnDisk = eventTypes(fs.read('/auto/gen/events.jsonl'))
   assert.equal(tornMarker.complete, false, 'an interrupted overwrite must downgrade the marker')
+  assert.equal('integrity' in tornMarker, false, 'an incomplete marker must not claim an integrity manifest')
   assert.equal(JSON.parse(fs.read('/auto/gen/claims.json')).length, 1, 'claims.json is from the new generation')
   assert.ok(!eventsOnDisk.includes('claim_added'), 'events.jsonl still holds the previous generation')
   assert.notEqual(tornMarker.eventCount, eventsOnDisk.length, 'the invalidated marker describes the failed attempt')
@@ -689,6 +691,19 @@ test('the export marker, events.jsonl, report.md and case.json agree with the ca
   assert.equal(marker.caseId, 'agree')
   assert.deepEqual(marker.files, [...EXPORT_FILE_NAMES], 'the marker lists the six data files, not itself')
   assert.equal(marker.eventCount, events.length, 'the marker event count must match events.jsonl')
+  assert.equal(marker.integrity.algorithm, 'sha256')
+  assert.equal(marker.integrity.files.length, EXPORT_FILE_NAMES.length)
+  assert.equal(marker.integrity.files.some(entry => entry.name === EXPORT_MARKER_FILE), false)
+  for (const entry of marker.integrity.files) {
+    const content = fs.read(`/export/agree/${entry.name}`)
+    assert.equal(entry.bytes, Buffer.byteLength(content, 'utf8'), `${entry.name} byte count`)
+    assert.equal(entry.sha256, createHash('sha256').update(content, 'utf8').digest('hex'), `${entry.name} sha256`)
+  }
+  assert.equal(
+    marker.integrity.totalBytes,
+    marker.integrity.files.reduce((total, entry) => total + entry.bytes, 0),
+    'the persisted total must sum the six payload entries',
+  )
 
   const caseJson = JSON.parse(fs.read('/export/agree/case.json'))
   assert.equal(caseJson.caseId, 'agree')
@@ -770,6 +785,7 @@ test('a write that fails part-way leaves a torn export that is rejected or hones
   ])
   const earlyMarker = JSON.parse(earlyFs.read('/scout/torn-early/export.complete.json'))
   assert.equal(earlyMarker.complete, false)
+  assert.equal('integrity' in earlyMarker, false, 'the downgraded marker must not carry payload hashes')
   assert.equal(earlyMarker.caseId, 'torn-early')
   assert.ok(!earlyFs.has('/scout/torn-early/claims.json'))
   // The write order itself is the guarantee: marker(false) first, marker(true) last.
@@ -1737,7 +1753,7 @@ test('T-C · one release literal across the exported constant, package.json and 
   // would assert nothing. This literal is the third, independent statement, so a
   // bump that updates the manifest but forgets the constant (or vice versa)
   // fails here instead of shipping a mislabelled build.
-  const RELEASE_VERSION = '0.9.5'
+  const RELEASE_VERSION = '0.9.6'
 
   assert.equal(PLUGIN_VERSION, RELEASE_VERSION, 'the exported constant must be the release literal')
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))

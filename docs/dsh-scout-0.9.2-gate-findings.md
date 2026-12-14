@@ -8,7 +8,7 @@
 | 宿主版本 | dsh `0.2.0-rc.2`（本地 `which dsh`）；同一路径在 0.1.0-rc.6 / 0.1.2-rc.1 / 0.2.1-alpha.2 上未单独复现，但走的是同一份插件代码 |
 | 代码修订 | `src/index.ts` working-tree hash `cb42b35d7d41a906d4480c653cc4ebf98497b93f`；`src/model.ts` / `src/i18n.ts` 与该修订下未修改 |
 | 严重度 | **低（cosmetic）**：`decision` 稳定，漂移的是模型可见的「理由」整句 |
-| 状态 | **推迟到 0.10.0**（Lead 2026-10-13 决策）——0.9.2 **不修代码、不加红断言**；本文档即为长期记录，并进入 CHANGELOG 的 Known boundaries |
+| 状态 | **0.9.6 已修复**（2026-12-14）——`createCase()` 直接产出规范理由与 `decisionReasonCode`，真实宿主门禁新增重启前后一致断言。下文保留 0.9.2 当时的事实记录与复现路径，不再代表当前行为 |
 | 复现脚本 | [`scripts/repro-decision-reason-drift.mjs`](../scripts/repro-decision-reason-drift.mjs)（诊断件，不进测试套件、不进发布包） |
 | 修订 | **2026-10-13 由 gate-dev（文档作者）订正 §1 / §3 / §4**：原文误称「任一后续写工具都会调用 `decide()`」；据源码 `src/index.ts` 的 7 个 `decide` 调用点（`:638` 回填 + `:722/:893/:967/:1166/:1227/:1260` 六个工具）与 `requireCase → rehydrate → decide` 链改正，**触发窗口随之略放大，严重度不变**。由 docs-dev 在 T8 比对源码发现、Lead 独立核实后派发 T9 |
 

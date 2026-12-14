@@ -23,14 +23,16 @@
  *                `persisted === true`, `complete === true`, the resolved
  *                `value.targetDir` is the absolute directory that was passed,
  *                all SIX files exist on disk and `export.complete.json` carries
- *                `complete: true`;
+ *                `complete: true` plus a SHA-256 integrity manifest that is
+ *                recomputed from the six payload files on disk;
  *        STEP 3  cold restart: a second host process with the same DSH_HOME and
  *                profile boots successfully and reports a DIFFERENT pid, so no
  *                in-memory case state can survive into it;
  *        STEP 4  lazy rehydration: in that second process `scout_report` runs
  *                with no prior `scout_import` and still returns the exported
- *                case — same decision as the export, sources/claims intact, and
- *                a follow-up export's `events.jsonl` carries the
+ *                case — same decision, decision reason and reason code as the
+ *                export, sources/claims intact, and a follow-up export's
+ *                `events.jsonl` carries the
  *                `case_rehydrated` event pointing at `<scoutDir>/<caseId>`;
  *        STEP 5  cross-language: a second profile with `language: en` sharing
  *                the same `scoutDir` runs `scout_import` on the zh export →
@@ -55,7 +57,8 @@
  *      tools (asserted), otherwise they could pass because the plugin failed;
  *   5. DECISION STABILITY ACROSS THE BOUNDARY: the decision captured from the
  *      exported `case.json` equals the decision reported before the restart and
- *      after rehydration and after the cross-language import.
+ *      after rehydration and after the cross-language import; the exported
+ *      canonical reason and `identity` reason code also survive rehydration.
  *
  * RUNTIME NOTE — tool failures arrive as RESULTS on the legacy API (measured on
  * dsh 0.2.0-rc.2): a tool body that violates its declared `output.schema` does
@@ -127,12 +130,13 @@
  */
 import assert from 'node:assert/strict'
 import { executeSmokeTool, describeSmokeError } from './smoke-tool-call.mjs'
+import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
-const DSH_VERSION = process.env.DSH_VERSION ?? '0.3.0-rc.1'
+const DSH_VERSION = process.env.DSH_VERSION ?? '0.3.0-rc.2'
 /** Model-visible byte budget for a mutation-tool result (0.9.1 output contract). */
 const TOKEN_BUDGET_BYTES = 1024
 /** Set to 1 to downgrade an unavailable negative control to a loud warning. */
@@ -170,6 +174,8 @@ const EXPORT_FILES = [
   'report.json',
   EXPORT_MARKER_FILE,
 ]
+/** The six payload files hashed by the persisted `integrity.files` manifest. */
+const EXPORT_PAYLOAD_FILES = EXPORT_FILES.filter(name => name !== EXPORT_MARKER_FILE)
 /**
  * Deliberately ASCII user-authored copy: user-authored strings are never
  * translated (only untouched factory prose is aligned when the deployment
@@ -861,6 +867,38 @@ try {
     'marker assertion: export.complete.json names a different case',
     `expected: ${CASE_ARGS.caseId}  actual: ${JSON.stringify(zhMarker.caseId)}`,
   ])
+  requireGate(
+    zhMarker.integrity?.algorithm === 'sha256'
+      && Array.isArray(zhMarker.integrity.files)
+      && zhMarker.integrity.files.length === EXPORT_PAYLOAD_FILES.length
+      && EXPORT_PAYLOAD_FILES.every(name => zhMarker.integrity.files.some(entry => entry?.name === name)),
+    [
+      'marker assertion: export.complete.json does not carry the six-file SHA-256 manifest',
+      `expected: integrity.algorithm=sha256 with ${JSON.stringify(EXPORT_PAYLOAD_FILES)}`,
+      `actual:   ${JSON.stringify(zhMarker.integrity)}`,
+    ],
+  )
+  let verifiedPayloadHashes = 0
+  for (const entry of zhMarker.integrity?.files ?? []) {
+    const bytes = await readFile(join(zhExportDir, entry.name))
+    requireGate(
+      bytes.length === entry.bytes && createHash('sha256').update(bytes).digest('hex') === entry.sha256,
+      [
+        `marker assertion: ${entry.name} does not match the persisted SHA-256 manifest`,
+        `expected: bytes=${entry.bytes} sha256=${entry.sha256}`,
+        `actual:   bytes=${bytes.length} sha256=${createHash('sha256').update(bytes).digest('hex')}`,
+      ],
+    )
+    verifiedPayloadHashes += 1
+  }
+  requireGate(
+    verifiedPayloadHashes === EXPORT_PAYLOAD_FILES.length
+      && zhMarker.integrity.totalBytes === zhMarker.integrity.files.reduce((total, entry) => total + entry.bytes, 0),
+    [
+      `marker assertion: verified ${verifiedPayloadHashes} payload hashes but expected ${EXPORT_PAYLOAD_FILES.length}`,
+      `actual totalBytes: ${JSON.stringify(zhMarker.integrity.totalBytes)}`,
+    ],
+  )
   const zhCase = await readJson(join(zhExportDir, 'case.json'))
   const zhReportFile = await readFile(join(zhExportDir, 'report.md'), 'utf8')
   const zhClaims = await readJson(join(zhExportDir, 'claims.json'))
@@ -882,8 +920,23 @@ try {
     'decision stability: the decision inside the exported case.json differs from the one reported before the export',
     `case.json: ${JSON.stringify(exportedDecision)}  scout_report: ${JSON.stringify(firstReport.value?.decision)}`,
   ])
+  const exportedReason = zhCase.decisionReason
+  const exportedReasonCode = zhCase.decisionReasonCode
+  requireGate(exportedReasonCode === 'identity' && typeof exportedReason === 'string' && exportedReason.length > 0, [
+    'decision stability: the exported case.json does not start with the canonical decision reason and code',
+    `decisionReason: ${JSON.stringify(exportedReason)}  code: ${JSON.stringify(exportedReasonCode)}`,
+  ])
+  requireGate(
+    firstReport.value?.reportJson?.case?.decisionReason === exportedReason
+      && firstReport.value?.reportJson?.case?.decisionReasonCode === exportedReasonCode,
+    [
+      'decision stability: the pre-export reportJson does not already carry the exported canonical reason and code',
+      `expected: ${JSON.stringify({ decisionReason: exportedReason, decisionReasonCode: exportedReasonCode })}`,
+      `actual:   ${JSON.stringify({ decisionReason: firstReport.value?.reportJson?.case?.decisionReason, decisionReasonCode: firstReport.value?.reportJson?.case?.decisionReasonCode })}`,
+    ],
+  )
   step('step 1 registry+create', `PASS (${REQUIRED_TOOLS.length} tools mounted, fs seam present, scout_start/add_source×2/add_claim isError=false, value=object, scout_start content=${start.contentBytes}B < ${TOKEN_BUDGET_BYTES}, zh report ${cjkCount(firstReportText)} Han chars)`)
-  step('step 2 export', `PASS (persisted=true complete=true, targetDir absolute & equal to the requested path, ${writtenFiles.length}/6 files on disk, marker complete=true, decision=${exportedDecision})`)
+  step('step 2 export', `PASS (persisted=true complete=true, targetDir absolute & equal to the requested path, ${writtenFiles.length}/6 files on disk, marker complete=true, sha256 ${verifiedPayloadHashes}/6, decision=${exportedDecision})`)
 
   // --- STEP 3 + 4: cold restart, then lazy rehydration ------------------------
   const rehydrate = boot('step3-4 zh rehydrate', { profile: ZH_PROFILE, patch: patchZhPath, scenario: 'rehydrate' })
@@ -905,6 +958,16 @@ try {
     `exported: ${JSON.stringify(exportedDecision)}  rehydrated: ${JSON.stringify(rehydratedReport.value?.decision)}`,
     `rendered[0:300]: ${head(rehydratedText, 300)}`,
   ]))
+  requireGate(
+    rehydratedReport.value?.reportJson?.case?.decisionReason === exportedReason
+      && rehydratedReport.value?.reportJson?.case?.decisionReasonCode === exportedReasonCode,
+    () => describeCall(rehydrate.find('call', 'scout_report'), [
+      'G1 regression: the decision reason or code changed across the cold-start rehydration boundary',
+      `exported: ${JSON.stringify({ decisionReason: exportedReason, decisionReasonCode: exportedReasonCode })}`,
+      `rehydrated: ${JSON.stringify({ decisionReason: rehydratedReport.value?.reportJson?.case?.decisionReason, decisionReasonCode: rehydratedReport.value?.reportJson?.case?.decisionReasonCode })}`,
+      `rendered[0:300]: ${head(rehydratedText, 300)}`,
+    ]),
+  )
   requireGate(rehydratedText.includes(CASE_ARGS.companyName), () => describeCall(rehydrate.find('call', 'scout_report'), [
     `lazy-rehydration assertion: the rehydrated report lost the case subject ${JSON.stringify(CASE_ARGS.companyName)}`,
     `rendered[0:300]: ${head(rehydratedText, 300)}`,
@@ -933,6 +996,11 @@ try {
   requireGate(rehydratedCase.decision === exportedDecision, [
     'lazy-rehydration assertion: the re-exported case.json carries a different decision than the original export',
     `original: ${JSON.stringify(exportedDecision)}  re-exported: ${JSON.stringify(rehydratedCase.decision)}`,
+  ])
+  requireGate(rehydratedCase.decisionReason === exportedReason && rehydratedCase.decisionReasonCode === exportedReasonCode, [
+    'G1 regression: the re-exported case.json changed its decision reason or reason code after cold-start rehydration',
+    `original: ${JSON.stringify({ decisionReason: exportedReason, decisionReasonCode: exportedReasonCode })}`,
+    `re-exported: ${JSON.stringify({ decisionReason: rehydratedCase.decisionReason, decisionReasonCode: rehydratedCase.decisionReasonCode })}`,
   ])
   requireGate(rehydratedEvents.includes(zhExportDir), [
     'lazy-rehydration assertion: the case_rehydrated event does not name the directory it restored from',
@@ -1161,7 +1229,7 @@ try {
   console.log(`dsh-scout profile smoke: PASS (dsh-scout ${packageJson.version}, dsh ${DSH_VERSION})`)
   console.log(`  scenario chain: ${stepLines.length} gate lines (6 steps + the completion-marker control)`)
   for (const line of stepLines) console.log(line)
-  console.log(`  verified: dump-config layer + patch config injection | ${REQUIRED_TOOLS.length} tools mounted | scout_start(isError=false, value=object with caseId echo, content=${start.contentBytes}B < ${TOKEN_BUDGET_BYTES}) | scout_export(absolute targetDir, 6/6 files, marker complete=true) | cold restart (pid change) | lazy rehydration (decision ${exportedDecision}, case_rehydrated persisted) | ${SKIP_CROSS_LANGUAGE ? 'cross-language SKIPPED' : `cross-language import (case.json.language=en, CJK=0, zh control ${cjkCount(zhReportFile)} Han chars)`} | uninstall (0 tools left) | ${negativeSummary} | ${markerControlSummary}`)
+  console.log(`  verified: dump-config layer + patch config injection | ${REQUIRED_TOOLS.length} tools mounted | scout_start(isError=false, value=object with caseId echo, content=${start.contentBytes}B < ${TOKEN_BUDGET_BYTES}) | scout_export(absolute targetDir, 6/6 files, marker complete=true, sha256 ${verifiedPayloadHashes}/6) | cold restart (pid change) | lazy rehydration (decision ${exportedDecision}, reason+code stable, case_rehydrated persisted) | ${SKIP_CROSS_LANGUAGE ? 'cross-language SKIPPED' : `cross-language import (case.json.language=en, CJK=0, zh control ${cjkCount(zhReportFile)} Han chars)`} | uninstall (0 tools left) | ${negativeSummary} | ${markerControlSummary}`)
   // Evidence, deliberately NOT an assertion: the frozen 0.9.1 read-tool envelope
   // (`scout_report.value = {caseId, decision, report, coverage}`) is printed so a
   // human can compare it against the contract; only content/report-body presence

@@ -519,7 +519,7 @@ test('V10 · importing a case into its own language rewrites no case.json field 
   assert.ok(zh.every(question => moved.report.includes(question)), 'and every factory question is rendered verbatim')
 })
 
-test('V11 · a bare scout_start case imported into its own language moves only the documented recompute keys', async () => {
+test('V11 · a bare scout_start case imported into its own language is a field-for-field no-op (G1 closed in 0.9.6)', async () => {
   const zh = scoutStrings('zh-CN')
   const moved = await crossLanguage({ caseId: 'v11', from: 'zh-CN', to: 'zh-CN', evidenced: false })
 
@@ -532,26 +532,18 @@ test('V11 · a bare scout_start case imported into its own language moves only t
   }
   assert.equal(moved.exported.decision, moved.imported.decision, 'the decision itself is stable')
 
+  // 0.9.6 closed G1: creation already uses the canonical wording and code, so
+  // importing into the same language recomputes to exactly the same fields.
   const moved2 = movedKeys(moved.imported, moved.exported)
-  assert.ok(
-    moved2.every(key => IMPORT_RECOMPUTED_KEYS.includes(key)),
-    `only the documented import-recompute keys may move, moved: ${JSON.stringify(moved2)}`,
-  )
-  // Whatever the reason becomes, it must be one of the two shipped zh-CN
-  // wordings — never an invented one, and never the other language's wording.
-  assert.ok(
-    [zh.defaults.initialDecisionReason, zh.decisionReasons.identity].includes(moved.exported.decisionReason),
-    `the reason must be a shipped i18n constant, got ${JSON.stringify(moved.exported.decisionReason)}`,
-  )
+  assert.deepEqual(moved2, [], `a same-language import must move no case field, moved: ${JSON.stringify(moved2)}`)
+  assert.equal(moved.exported.decisionReason, zh.decisionReasons.identity)
+  assert.equal(moved.exported.decisionReasonCode, 'identity')
   assert.notEqual(
     moved.exported.decisionReason,
     REASONS.en.identity,
     'a zh-CN deployment must never stamp the en wording onto the case',
   )
-  assert.ok(
-    moved.exported.decisionReasonCode === undefined || DECISION_REASON_CODES.includes(moved.exported.decisionReasonCode),
-    `the reason code must be a shipped code, got ${JSON.stringify(moved.exported.decisionReasonCode)}`,
-  )
+  assert.ok(DECISION_REASON_CODES.includes(moved.exported.decisionReasonCode))
 })
 
 /* ------------------------------------------------------------------ *
