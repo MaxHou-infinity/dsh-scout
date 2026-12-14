@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 0.9.5 acceptance run: drive a complete due-diligence case through the real
+ * 0.9.6 acceptance run: drive a complete due-diligence case through the real
  * plugin surface and assert that the exported artifact is a *complete* research
  * report.
  *
@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { apply } from '../dist/index.js'
 
 const REPO_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..')
-const OUT_ROOT = join(REPO_ROOT, 'notes/acceptance-0.9.5')
+const OUT_ROOT = join(REPO_ROOT, 'notes/acceptance-0.9.6')
 const CASE_ID = 'liushu-tech-2026-11'
 const EXPORT_DIR = join(OUT_ROOT, CASE_ID)
 const KEEP = process.argv.includes('--keep')
@@ -635,7 +635,7 @@ async function main() {
 
   // 10. Summary artifact.
   const summary = [
-    '# 0.9.5 验收运行（acceptance-report.mjs）',
+    '# 0.9.6 验收运行（acceptance-report.mjs）',
     '',
     `- 运行时间：${new Date().toISOString()}`,
     `- case：${CASE_ID}（深圳市流数科技有限公司，岗位未指定）`,

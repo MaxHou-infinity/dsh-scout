@@ -955,7 +955,7 @@ test('renders an English report and English questions, defaulting to the case la
     caseId: 'en', companyName: 'English Co', roleTitle: 'CTO', language: 'en',
   })
   assert.equal(scoutCase.language, 'en')
-  assert.match(scoutCase.decisionReason, /not been verified yet/)
+  assert.match(scoutCase.decisionReason, /company identity is not verified yet/)
   scoutCase = addSource(scoutCase, {
     sourceId: 'job-posting', type: 'job_posting', title: 'English job posting',
     url: 'https://example.com/job', capturedAt: '2026-08-16T00:00:00.000Z',
@@ -1192,9 +1192,27 @@ test('imports a legacy five-file export without the new optional fields', () => 
   })
   assert.equal(bogus.decisionReasonCode, undefined)
 
-  // an undecided case stays free of the optional field
-  const legacyFiles = exportCaseFiles(createCase({ caseId: 'l', companyName: 'C', roleTitle: 'R' }))
-  assert.doesNotMatch(legacyFiles['case.json'], /decisionReasonCode/)
+  // a newly created case already carries the canonical reason code (0.9.6, G1)
+  const freshFiles = exportCaseFiles(createCase({ caseId: 'l', companyName: 'C', roleTitle: 'R' }))
+  assert.match(freshFiles['case.json'], /"decisionReasonCode": "identity"/)
+})
+
+test('G1: a fresh case has the same canonical decision fields before and after a cold round-trip', () => {
+  const zh = scoutStrings('zh-CN')
+  const fresh = createCase({ caseId: 'fresh-g1', companyName: 'Example Co', roleTitle: 'HR Head' })
+  const redecided = decideCase(fresh)
+
+  assert.equal(fresh.decisionReason, zh.decisionReasons.identity)
+  assert.equal(fresh.decisionReasonCode, 'identity')
+  assert.equal(fresh.decisionReason, redecided.decisionReason)
+  assert.equal(fresh.decisionReasonCode, redecided.decisionReasonCode)
+
+  const roundTripped = importCaseFromFiles(exportCaseFiles(fresh))
+  const afterImport = decideCase(roundTripped)
+  assert.equal(roundTripped.decisionReason, fresh.decisionReason)
+  assert.equal(roundTripped.decisionReasonCode, fresh.decisionReasonCode)
+  assert.equal(afterImport.decisionReason, fresh.decisionReason)
+  assert.equal(afterImport.decisionReasonCode, fresh.decisionReasonCode)
 })
 
 test('accepts a case_rehydrated event through the closed event union', () => {

@@ -281,7 +281,6 @@ export interface ScoutStrings {
   defaults: {
     decisionObjective: string
     fitQuestion: string
-    initialDecisionReason: string
     interviewQuestions: string[]
   }
   /** Defaults for claims drafted by the `scout_ingest` batch path. */
@@ -754,7 +753,6 @@ const ZH_CN: ScoutStrings = {
   defaults: {
     decisionObjective: '判断是否值得进入下一轮，并准备面试反问',
     fitQuestion: '该岗位是否拥有足够的业务授权，值得继续推进？',
-    initialDecisionReason: '尚未完成公司主体和岗位授权核验。',
     interviewQuestions: [
       '这个岗位在前三个月最重要的业务结果是什么？',
       '该岗位直接向谁汇报，在哪些事项上拥有最终决定权？',
@@ -1230,7 +1228,6 @@ const EN: ScoutStrings = {
   defaults: {
     decisionObjective: 'Decide whether this role is worth pursuing, and prepare questions to ask.',
     fitQuestion: 'Does this role carry enough business authority to be worth pursuing?',
-    initialDecisionReason: 'Company identity and role authority have not been verified yet.',
     interviewQuestions: [
       'What business outcomes matter most in this role in the first three months?',
       'Who does this role report to, and which decisions does it own?',

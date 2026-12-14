@@ -22,9 +22,11 @@
 - **F1 · 面试问题按下标逐条对齐（关闭 D10）**：精选面试问题由「整组 all-or-nothing」改为按下标逐条——长度与出厂数组相同时逐条替换，用户改过的那条保持原样；长度不同则整组原样保留。默认行为对**未编辑**场景零变化。
 - **F5 · render 整串上限加固（关闭 O10）**：整串（含省略号）不超过 1024 B，裁切预算由省略号自身的 UTF-8 长度推导（不再依赖手写余量）。
 - **F4 · 依赖对齐**：`@deepseek-ai/schemastery` 由 `^3.18.2` 改为 `~3.18.4`，与宿主系列一致；`peerDependencies` 与 `engines.dsh` 范围不变。
-- **已知边界 G1（有意不修，推迟 0.10.0）**：冷启动惰性回填会把决策理由措辞由初始文案换成 `decisionReasons.identity`（并补 `decisionReasonCode`），`decision` 不变；详见 [0.9.2 门禁发现](dsh-scout-0.9.2-gate-findings.md)（仓库文档，不在 npm 包内）。
+- **G1 已在 0.9.6 修复**：冷启动惰性回填与同语言导入不再改写决策理由或补 `decisionReasonCode`。`createCase()` 自创建起就产出 `decisionReasons.identity` 与 `decisionReasonCode: "identity"`；`decision` 不变。历史复现记录保留在 [0.9.2 门禁发现](dsh-scout-0.9.2-gate-findings.md)（仓库文档，不在 npm 包内）。
 
-**v0.9.5（当前版本）**的主题是**兼容最新 DSH + 工具输出升级为可审计的完整档案**：`engines.dsh` / 工具 peer 扩到 `<0.4.0-0`，在 DSH `0.3.0-rc.1` 的 root tool registry 上实跑通过；报告新增完整度评分/等级、决策依据与反证路径、证据质量、未知项、排序行动与证据审计；新增 `scout_audit`（第 13 个工具）；导出新增 `report.json` 与 SHA-256 清单，从五文件升级为六文件。
+**v0.9.6（当前版本）**的主题是**最新宿主认证 + 跨冷启动可复现 + 导出自校验**：`engines.dsh` 与工具 peer 保持 `>=0.1.0-rc.6 <0.4.0-0`，在最新 DSH `0.3.0-rc.2` 上重新跑通真实宿主六步链，并把精确版本矩阵扩到六个版本；`createCase()` 从创建起就使用规范决策理由与 `decisionReasonCode`，关闭 G1；最终 `export.complete.json` 的 `integrity` 持久化六个数据文件的 SHA-256 清单。不新增工具、命令、Skill 或 client 入口。
+
+**v0.9.5**的主题是**兼容 DSH 0.3 + 工具输出升级为可审计的完整档案**：`engines.dsh` / 工具 peer 扩到 `<0.4.0-0`，在 DSH `0.3.0-rc.1` 的 root tool registry 上实跑通过；报告新增完整度评分/等级、决策依据与反证路径、证据质量、未知项、排序行动与证据审计；新增 `scout_audit`（第 13 个工具）；导出新增 `report.json` 与 SHA-256 清单，从五文件升级为六文件。
 
 **v0.9.4**的主题是**真实宿主可用 + 报告可读**：修复桌面 App 下导出写不进会话工作区的 P0（受限 fs 后端需要 per-call 沙箱策略），`identityStatus` 增加 `corroborated` 档并记录逐字段 provenance，`report.md` 重构为按决策阶段组织的可读结构（正文不再出现 E0–E3 与 source id）。安装模型、分发源取舍与兼容性豁免仍见 §5.3；桌面路径的手工验收见 [安装验收 checklist](install-verification.md)（仓库文档，不在 npm 包内）。本版本**不新增工具、命令或 Skill 条目**。
 
@@ -67,14 +69,14 @@ scout-cases/<case-id>/
   events.jsonl
   report.md
   report.json            # 0.9.5 起：同一份档案的机器可读副本
-  export.complete.json   # 0.9.1 起：完成标记（先置 complete:false，六文件落盘后改写 complete:true）
+  export.complete.json   # 0.9.1 起：完成标记（先置 complete:false，六文件落盘后改写 complete:true；0.9.6 起最终标记带 integrity）
 ```
 
-0.9.1 起，数据文件之外还有一个完成标记 `export.complete.json`，内容形如 `{ schemaVersion, caseId, complete, files, eventCount }`。写入顺序是：**先**把标记写成 `complete: false`，六个数据文件全部落盘后**再**改写为 `complete: true`。因此**陈旧标记不会为半份导出宣称完整**——在覆盖写场景下，上一次成功导出的标记会在新文件写入前先被降级为 `complete: false`。
+0.9.1 起，数据文件之外还有一个完成标记 `export.complete.json`，内容形如 `{ schemaVersion, caseId, complete, files, eventCount, integrity? }`。写入顺序是：**先**把标记写成 `complete: false`（不含 `integrity`），六个数据文件全部落盘后**再**改写为 `complete: true`，并在最终标记写入 `integrity: { algorithm: 'sha256', files: [{ name, bytes, sha256 } × 6], totalBytes }`。因此**陈旧标记不会为半份导出宣称完整**——在覆盖写场景下，上一次成功导出的标记会在新文件写入前先被降级为 `complete: false`。
 
 标记里的 `eventCount` **只有在 `complete: true` 时才与磁盘上 `events.jsonl` 的行数一致**：导出中断时，它记录的是那次失败尝试**期望**的事件数，可能与实际行数不同。读取方请以 `complete` 为准，不要只看 `eventCount`。
 
-标记里的 `files` 只列**六个数据文件**；`scout_export` 返回值里的 `files` 是这次调用写出的**七个名字**（六个数据文件 + 标记自身），并附 `manifest: [{ name, bytes, sha256 }]` 与 `totalBytes`。同名不同义，两者都正确。
+标记里的 `files` 只列**六个数据文件**；`scout_export` 返回值里的 `files` 是这次调用写出的**七个名字**（六个数据文件 + 标记自身），并附 `manifest: [{ name, bytes, sha256 }]` 与 `totalBytes`。同名不同义，两者都正确。`scout_export.manifest` 与 `totalBytes` 覆盖七个文件（包含标记自身的哈希，标记不能哈希自己），而最终标记的 `integrity.files` 与 `integrity.totalBytes` 只覆盖六个数据文件；要离线校验，只需读取最终标记里的 `integrity` 并对六个数据文件重算 SHA-256。旧导出没有 `integrity` 仍可导入与惰性回填。
 
 `scout_import` 读的是标记里的 **`complete` 字段**，而不是「标记文件是否存在」：标记缺失或 `complete: false` 时，只要**六个数据文件都已落盘**，导入仍会进行，但返回值报告 `complete: false`，让调用方自己决定是否信任这份快照。也就是说：中断的导出只要六个数据文件都在，仍可导入，但会被如实标为不完整；六个数据文件缺任何一个（例如在写 `claims.json` 时中断的全新导出）仍是硬失败。
 
@@ -145,7 +147,7 @@ scout-cases/<case-id>/
 - **Node 适用范围**：`engines.node >= 22.19` 只对 CLI / 门禁路径成立；桌面 App 自带运行时（实测 node 24.21.0 + pnpm 11.7.0），无需安装 Node。
 - **成功判据与排障面（两个 GUI 面，别混）**：**侧边栏 → 插件页**是**管理面**，回答「装的是哪版」——`dsh-scout` 在「已安装」里，**详情页**标题旁带 `v{version}`（`BundleInfo.version`），安装 / 启用 / 停用 / 移除都在这里；**设置 → 内置插件 → 插件列表**是**只读检查面**，回答「装没装 / 为什么没生效」——该行**已启用 + 运行中**（不是**已停用** / **启动失败** / **条件启用**），按「会话插件 / 全局插件」分组，**不显示版本号**（wire 行只有 `{ entryId, moduleName, meta?, enabled, fiberPhase }`）。再加上新开一轮对话是否出现 13 个 `scout_*` 工具、`/scout status <caseId>` 是否命中且输出末尾带 `· dsh-scout <version>`。CLI 的 `--dump-config` 只证明「组合进去了」，**不等于**运行时挂上了——不匹配时插件行被置为 disabled，且**这一行只对 CLI 用户可见**（stderr 打 `dsh: disabling profile plugin <row>: <reason>`）。桌面 App 没有可见 stderr、没有运行日志（实测 Electron 主进程的 fd0/fd1/fd2 指向 `/dev/null`，日志目录为空），插件被 disabled 时它自己不可能输出任何东西——但**答案就在 GUI 里**：启动时被禁用的行会被投影成插件列表里的「已停用」（宿主侧 `enabled: !entry.disabled`，`dsh-host-plugin-inventory/lib/index.js:131`），所以插件列表是桌面唯一的排障入口。
 - **版本豁免（桌面手动路径）**：桌面用户用不了 `allow-version`，需要在 `~/.dsh/profiles/desktop/compatibility.json` 手写豁免——平铺 JSON：精确 `package@version` → 允许的精确 DSH 版本数组，例如 `{ "dsh-scout@0.9.4": ["0.2.1-rc.5"] }`。与工具 / CLI 写入的是同一组边界：只接受精确版本、只授权「这一个包版本 + 这一个 DSH 版本」这一对、不随升级继承、不授权依赖安装脚本、下一次组合生效；手写绕过 `acceptRisk` 风险确认，写法不合规的记录会被忽略并告警（不会让 profile 不可用）。
-- **验收**：桌面路径由发版前手工 checklist 覆盖（`docs/install-verification.md`：Lane D 桌面 App / Lane C CLI，含两条 lane 的差异与触发时机，仓库文档、不在 npm 包内）；CLI 自动化仍是 `npm run test:profile` 的六步链与 `npm run check:release` 的五版本矩阵。
+- **验收**：桌面路径由发版前手工 checklist 覆盖（`docs/install-verification.md`：Lane D 桌面 App / Lane C CLI，含两条 lane 的差异与触发时机，仓库文档、不在 npm 包内）；CLI 自动化仍是 `npm run test:profile` 的六步链与 `npm run check:release` 的六版本矩阵。
 
 ## 6. 明确非目标
 

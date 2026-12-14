@@ -4,6 +4,36 @@
 
 本文件从 0.9.1 开始记录；0.9.0 及更早版本的变更见仓库的 git tag。
 
+## [0.9.6] - 2026-12-14
+
+**待发布**：0.9.6 是 0.9.5 的收口版本。它把最新宿主 **DSH `0.3.0-rc.2`** 纳入真实宿主认证与精确版本矩阵，关闭 0.9.2 遗留的 **G1**（同一案例冷启动后理由措辞改变），并把 0.9.5 的 **SHA-256 清单写进导出完成标记**——导出目录离开工具返回值后仍可独立校验。不新增工具、不改决策规则、不开启 client 面板或 `storageDomain` 重写。
+
+### Added
+
+- **完成标记持久化完整性清单**：`export.complete.json` 的最终版本（`complete: true`）新增 `integrity`：
+  `{ algorithm: 'sha256', files: [{ name, bytes, sha256 } × 6], totalBytes }`。清单覆盖六个数据文件，文件字节与 SHA-256 逐项可核对；`complete: false` 的过渡标记不写 `integrity`，旧 0.9.1–0.9.5 导出没有它仍可导入与惰性回填。
+- **真实宿主门禁的两条新正向断言**：`scripts/profile-smoke.mjs` 在 STEP 2 从磁盘读取最终标记，重算六个文件的字节数与 SHA-256 并对照 `integrity`；在 STEP 4 断言 `decisionReason` 与 `decisionReasonCode` 在冷启动回填前后不变。
+- **六版本兼容矩阵**：`scripts/check-release.mjs` 的精确版本列表加入 `0.3.0-rc.2`（`0.1.0-rc.6` / `0.1.2-rc.1` / `0.2.0-rc.2` / `0.2.1-alpha.2` / `0.3.0-rc.1` / `0.3.0-rc.2`）；`profile-smoke` 默认运行时也改为 `0.3.0-rc.2`。
+
+### Changed
+
+- **新案例从创建起就是规范决策**：`createCase()` 改为调用 `decideCase()` 产出理由与 `decisionReasonCode`，并删除 `defaults.initialDecisionReason` 两套文案。`scout_start` 首次返回即带 `decisionReasonCode: "identity"`；模型可见理由从「尚未完成公司主体和岗位授权核验。」改为「公司主体仍未核验，不能直接推进。」（英文同步），`decision` 仍为 `VERIFY`，判定规则不变。
+- **开发依赖对齐最新宿主**：`@deepseek-ai/dsh-tools` 由 `0.3.0-rc.1` 升到 `0.3.0-rc.2`；声明的 `engines.dsh` 与工具 peer 范围保持 `>=0.1.0-rc.6 <0.4.0-0`，不缩窄旧版回归面。`pnpm-workspace.yaml` 记录 pnpm 的 `minimumReleaseAgeExclude`，允许 CI 在 rc.2 刚发布后解析该精确版本。
+- **工具说明与文档纠正**：`scout_export` 描述由「五文件」改为六文件并说明最终标记的完整性清单；`scout_import` 改称「导出目录」，不再写死五文件。README / README.en / 产品契约 / 安装 checklist 的当前版本、运行时版本与矩阵同步更新；README 路线图补齐 0.9.3–0.9.6。
+
+### Fixed
+
+- **G1 · 冷启动改写决策理由**：创建、导出、冷启动回填、同语言导入现在产出逐字段一致的 `decisionReason` / `decisionReasonCode`。0.9.2 门禁发现文档里记录的「初始文案 → 规范文案」路径不再存在；五文件旧导出仍可导入，首次重算补上规范值。
+- **0.9.5 的完整性清单活在工具结果里**：`scout_export` 的 `manifest` 仍返回七个文件（含完成标记自身），但标记无法哈希自己；因此最终标记的 `integrity.files` 只列六个数据文件，与 `complete: true` 一起落盘。两个 `totalBytes` 的含义在 README / 契约中分开写清。
+- **兼容性声明缺少最新版本证据**：0.9.5 只在 `0.3.0-rc.1` 上做过真实宿主验证；0.9.6 在 `0.3.0-rc.2` 上重跑同一条六步链并把它加入发布门禁矩阵。
+
+### Known boundaries
+
+- **完整性只证明字节未被替换**：重算 SHA-256 只能确认数据文件与完成标记一致；若有人同时重写数据文件与标记，仍可重新生成一致哈希。它不替代来源质量判断或人工复核。
+- **`0.3.0-rc.2` 是精确版本认证**：`<0.4.0-0` 的声明范围不等于未来 0.3.x 自动通过；新版本仍需夜间 channel 检查与实测。
+- **`engines.node` 没有跟随 DSH 0.3 的 Node 下界收窄**：它仍是本插件自身的最低版本 `>=22.19.0`；DSH 0.3 对 Node 24.22.3 / 26.13.1 的要求由宿主安装承担。
+- **npm 发布事实待回填**：0.9.5 的 npm 发布仍被 registry `E404`（token 权限/过期）阻塞；0.9.6 的 GitHub Release 与 npm 结果以发布后的实际状态为准，本候选条目不预写发布元数据。
+
 ## [0.9.5] - 2026-12-14
 
 **待发布 npm**（2026-12-14）：开发、测试与 GitHub Release 均已完成；npm 发布被 registry 权限错误阻塞（`E404` on `PUT https://registry.npmjs.org/dsh-scout`，release workflow run `49198359833` 的五版本门禁通过、`Publish to npm` 失败）。GitHub Release `v0.9.5` 已创建并附 `dsh-scout-0.9.5.tgz`（220,641 B）。0.9.5 的主题是「**兼容最新 DSH + 把工具输出升级为可审计的完整档案**」：0.9.4 在桌面 App 当前的 DSH `0.3.0-rc.1` 上会被插件管理器的 `engines.dsh` 门禁直接拒绝；本版把范围扩到 `>=0.1.0-rc.6 <0.4.0-0` 并在 0.3 的 root tool registry 上实跑通过。报告不再只是“读得下去”，而是对**完整度**负责：新增 0-100 分 / A-D 等级、决策依据与反证路径、证据质量、未知项、排序行动清单、证据审计，以及机器可读的 `report.json` 与 SHA-256 导出清单。

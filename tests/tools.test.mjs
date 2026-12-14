@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools'
 import { apply, Config, inject, name } from '../dist/index.js'
 import {
@@ -265,6 +266,18 @@ test('exports and imports a case through the fs-backed tools, reporting the reso
   assert.equal(exported.manifest.length, 7)
   assert.equal(exported.totalBytes, exported.manifest.reduce((total, entry) => total + entry.bytes, 0))
   assert.ok(exported.manifest.every(entry => /^[a-f0-9]{64}$/.test(entry.sha256)))
+  const marker = JSON.parse(fs.store.get('/tmp/scout-cases/persisted/export.complete.json'))
+  assert.equal(marker.integrity.algorithm, 'sha256')
+  assert.equal(marker.integrity.files.length, 6)
+  const returnedByName = new Map(exported.manifest.map(entry => [entry.name, entry]))
+  for (const entry of marker.integrity.files) {
+    const content = fs.store.get(`/tmp/scout-cases/persisted/${entry.name}`)
+    assert.equal(entry.bytes, Buffer.byteLength(content, 'utf8'))
+    assert.equal(entry.sha256, createHash('sha256').update(content, 'utf8').digest('hex'))
+    assert.deepEqual(entry, returnedByName.get(entry.name))
+  }
+  assert.equal(marker.integrity.totalBytes, marker.integrity.files.reduce((total, entry) => total + entry.bytes, 0))
+  assert.equal(marker.integrity.files.some(entry => entry.name === 'export.complete.json'), false)
 
   const imported = await mounted.tools.get('scout_import').execute({
     caseId: 'persisted', sourceDir: '/tmp/scout-cases/persisted',

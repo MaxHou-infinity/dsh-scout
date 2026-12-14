@@ -318,7 +318,7 @@ export function createCase(input: {
 }): ScoutCase {
   const language = normalizeScoutLanguage(input.language)
   const t = scoutStrings(language)
-  return {
+  const created: ScoutCase = {
     schemaVersion: 'dsh-scout.case.v0',
     caseId: input.caseId,
     title: `${input.companyName} — ${input.roleTitle}`,
@@ -335,12 +335,18 @@ export function createCase(input: {
       fitQuestion: t.defaults.fitQuestion,
     },
     decision: 'VERIFY',
-    decisionReason: t.defaults.initialDecisionReason,
+    decisionReason: '',
     sources: [],
     claims: [],
     events: [],
     interviewQuestions: [...t.defaults.interviewQuestions],
   }
+  // A new case is already the canonical output of the decision function.
+  // Keeping a separate "initial" wording here made a perfectly valid exported
+  // case change its reason (and gain a reason code) after a cold-start
+  // rehydrate. There is one wording per decision state, at creation and after
+  // every recomputation alike.
+  return decideCase(created, { language })
 }
 
 export function addSource(
@@ -1664,7 +1670,7 @@ export const EXPORT_FILE_NAMES = [
 ] as const
 
 /**
- * Serialize a case into the durable five-file export payloads (no I/O).
+ * Serialize a case into the durable six-file export payloads (no I/O).
  *
  * `case.json` keeps the case's own `language` field, which records the language
  * the case was created in; the language used to render `report.md` is decided by
@@ -1700,7 +1706,7 @@ export function exportCaseFiles(
   }
 }
 
-/** Rebuild a case from the five-file export payloads, validating structure. */
+/** Rebuild a case from the export payloads, validating structure. */
 export function importCaseFromFiles(files: Record<string, string>): ScoutCase {
   // report.md and report.json are rendered companions: older or partial
   // archives without them still import, while the four data files are required.
