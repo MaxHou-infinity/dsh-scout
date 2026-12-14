@@ -6,7 +6,7 @@
 
 ## [0.9.6] - 2026-12-14
 
-**待发布**：0.9.6 是 0.9.5 的收口版本。它把最新宿主 **DSH `0.3.0-rc.2`** 纳入真实宿主认证与精确版本矩阵，关闭 0.9.2 遗留的 **G1**（同一案例冷启动后理由措辞改变），并把 0.9.5 的 **SHA-256 清单写进导出完成标记**——导出目录离开工具返回值后仍可独立校验。不新增工具、不改决策规则、不开启 client 面板或 `storageDomain` 重写。
+**待发布 npm**（2026-12-14）：开发、测试、合并与 GitHub Release 均已完成；npm 发布仍被 registry 权限错误阻塞（`E404` on `PUT https://registry.npmjs.org/dsh-scout`，release workflow run `49324218426` 的六版本门禁与 `pnpm pack` 通过、`Publish to npm` 失败）。GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附 `dsh-scout-0.9.6.tgz`（226,266 B，SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）。npm 上最新可用仍是 `0.9.4`。0.9.6 是 0.9.5 的收口版本：它把最新宿主 **DSH `0.3.0-rc.2`** 纳入真实宿主认证与精确版本矩阵，关闭 0.9.2 遗留的 **G1**（同一案例冷启动后理由措辞改变），并把 0.9.5 的 **SHA-256 清单写进导出完成标记**——导出目录离开工具返回值后仍可独立校验。不新增工具、不改决策规则、不开启 client 面板或 `storageDomain` 重写。
 
 ### Added
 
@@ -27,12 +27,19 @@
 - **0.9.5 的完整性清单活在工具结果里**：`scout_export` 的 `manifest` 仍返回七个文件（含完成标记自身），但标记无法哈希自己；因此最终标记的 `integrity.files` 只列六个数据文件，与 `complete: true` 一起落盘。两个 `totalBytes` 的含义在 README / 契约中分开写清。
 - **兼容性声明缺少最新版本证据**：0.9.5 只在 `0.3.0-rc.1` 上做过真实宿主验证；0.9.6 在 `0.3.0-rc.2` 上重跑同一条六步链并把它加入发布门禁矩阵。
 
+### Verification
+
+- `npm test`：167/167；`npm run test:acceptance`：17/17；`pnpm pack --dry-run`：PASS。
+- PR CI run `49321581077`（head `b9d5e2a`）与合并后 main CI run `49324135887`（merge commit `91478f6`）均 success：`dsh-scout release gate: PASS (6 DSH versions, >=0.1.0-rc.6 <0.4.0-0)`。
+- 本地 `DSH_VERSION=0.3.0-rc.2 npm run test:profile` PASS；`DSH_VERSION=0.1.0-rc.6`（Node 24.22.3 + npm 11.21.3）PASS。
+- release workflow run `49324218426` 的 `Run the release gate` 与 `Pack the tarball` success；`Publish to npm` 在 provenance 上传后以 `E404` 失败，`Create GitHub Release with tarball` 步骤 skipped（GitHub Release 由本地已校验 tarball 另行创建）。
+
 ### Known boundaries
 
 - **完整性只证明字节未被替换**：重算 SHA-256 只能确认数据文件与完成标记一致；若有人同时重写数据文件与标记，仍可重新生成一致哈希。它不替代来源质量判断或人工复核。
 - **`0.3.0-rc.2` 是精确版本认证**：`<0.4.0-0` 的声明范围不等于未来 0.3.x 自动通过；新版本仍需夜间 channel 检查与实测。
 - **`engines.node` 没有跟随 DSH 0.3 的 Node 下界收窄**：它仍是本插件自身的最低版本 `>=22.19.0`；DSH 0.3 对 Node 24.22.3 / 26.13.1 的要求由宿主安装承担。
-- **npm 发布事实待回填**：0.9.5 的 npm 发布仍被 registry `E404`（token 权限/过期）阻塞；0.9.6 的 GitHub Release 与 npm 结果以发布后的实际状态为准，本候选条目不预写发布元数据。
+- **npm 0.9.6 仍未发布**：0.9.5 与 0.9.6 的 npm 发布均被 registry `E404`（token 权限/过期）阻塞。GitHub Release `v0.9.6` 与 `dsh-scout-0.9.6.tgz` 已创建并校验（SHA-256 同上）；npm 用户暂时继续安装 `0.9.4`，或在 CLI profile 里用 `file:` 指向 release 附件。后续需轮换 NPM_TOKEN 或切换 npm trusted publishing。
 
 ## [0.9.5] - 2026-12-14
 

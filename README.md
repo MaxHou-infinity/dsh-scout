@@ -115,7 +115,7 @@ scout_export / scout_import  落盘持久化（六文件 + 完成标记 + SHA-25
 
 ## 安装
 
-> **0.9.6 发布状态（2026-12-14，待发布）**：发布前验证进行中；发布完成后回填 `v0.9.6` 的 GitHub Release 附件 `dsh-scout-0.9.6.tgz`、npm 发布与产物元数据。上一版 0.9.5 的 npm 发布仍被 registry 的 `E404`（token 权限/过期）阻塞，因此 npm 上可用的最新版仍是 `0.9.4`。在 0.9.6 发布前不要直接执行下面的安装命令；临时可使用 0.9.5 的 GitHub Release 附件，或等本段更新。
+> **0.9.6 发布状态（2026-12-14，npm 待发布）**：GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附 `dsh-scout-0.9.6.tgz`（226,266 B，SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）；**npm 0.9.6 仍未发布**——release workflow run `49324218426` 的六版本门禁（6/6）与 `pnpm pack` 均通过，但 `npm publish` 被 registry `E404` 拒绝（token 权限/过期）。因此 npm 上最新可用仍是 `0.9.4`；CLI 用户可走下方「路径 2：本地 tarball」指向 GitHub Release 附件（或从 `v0.9.6` 源码重新 `pnpm pack`）。下一版发布前应轮换 NPM_TOKEN 或切到 npm trusted publishing。
 
 先确认你在哪运行——两条入口的安装方式完全不同，**不要混用**：
 

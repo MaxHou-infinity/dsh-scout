@@ -1,6 +1,6 @@
 # dsh-scout 0.9.6 方向设计：最新宿主认证与可复现的导出
 
-状态：已定义，开发中
+状态：已实现并合并；GitHub Release 已交付，npm 待凭证恢复
 基线：`main@9bc025f`（0.9.5 的发布事实与阻塞记录之后）
 目标版本：0.9.6
 日期：2026-12-14
@@ -120,14 +120,21 @@
 
 ## 6. 发布清单
 
-- [ ] `package.json` / `PLUGIN_VERSION` / 测试里的 release literal → `0.9.6`
-- [ ] devDeps、smoke 默认版本、兼容矩阵 → `0.3.0-rc.2`
-- [ ] G1 修复 + 历史导入兼容 + 门禁正向断言
-- [ ] 完成标记 `integrity` + 测试 / 门禁 / 文档
-- [ ] 单测、验收、真实宿主、六版本 `check:release`、打包 dry run
-- [ ] 分支提交、合并 `main`、推送；打 tag `v0.9.6`
-- [ ] GitHub Release 与 npm 发布结果回填到 CHANGELOG / README
-- [ ] 最终交付摘要（版本、验证计数、链接、剩余风险）
+- [x] `package.json` / `PLUGIN_VERSION` / 测试里的 release literal → `0.9.6`
+- [x] devDeps、smoke 默认版本、兼容矩阵 → `0.3.0-rc.2`
+- [x] G1 修复 + 历史导入兼容 + 门禁正向断言
+- [x] 完成标记 `integrity` + 测试 / 门禁 / 文档
+- [x] 单测、验收、真实宿主、六版本 `check:release`、打包 dry run
+- [x] 分支提交、合并 `main`、推送；打 tag `v0.9.6`
+- [x] GitHub Release 与 npm 发布结果回填到 CHANGELOG / README
+- [x] 最终交付摘要（版本、验证计数、链接、剩余风险）
+
+### 执行结果（2026-12-14）
+
+- 单测 167/167、验收 17/17、`pnpm pack --dry-run` PASS；真实宿主 `0.3.0-rc.2` 与旧版 `0.1.0-rc.6`（Node 24.22.3 + npm 11.21.3）均 PASS。
+- PR #2 的 CI run `49321581077`（head `b9d5e2a`）与合并后 main CI run `49324135887`（merge commit `91478f6`）均 success：`dsh-scout release gate: PASS (6 DSH versions, >=0.1.0-rc.6 <0.4.0-0)`。
+- 合并提交 `91478f6`；annotated tag `v0.9.6` 指向该提交；GitHub Release `v0.9.6` 已创建，附件 `dsh-scout-0.9.6.tgz`（226,266 B，SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）。
+- release workflow `49324218426` 的六版本门禁与 `pnpm pack` 通过，`Publish to npm` 在 provenance 上传后以 `E404` 失败（token 权限/过期）。npm latest 仍为 `0.9.4`；本版候选列保留，修复凭证或切换 trusted publishing 后可补发。
 
 ## 7. 风险与边界
 

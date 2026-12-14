@@ -115,7 +115,7 @@ The generated report contains:
 
 ## Install
 
-> **0.9.6 release status (2026-12-14, unpublished)**: pre-release verification is in progress; this paragraph will record the `v0.9.6` GitHub Release asset `dsh-scout-0.9.6.tgz`, npm publication and artifact metadata once the release completes. The 0.9.5 npm publication remains blocked by the registry's `E404` (token permission/expiry), so the newest version available on npm is still `0.9.4`. Do not run the install commands below before the release goes out; meanwhile use the 0.9.5 GitHub Release asset, or wait for this paragraph to be updated.
+> **0.9.6 release status (2026-12-14, npm unpublished)**: the GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) has been created with `dsh-scout-0.9.6.tgz` (226,266 B, SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`); **npm 0.9.6 is still not published** — release workflow run `49324218426` passed its six-version gate (6/6) and `pnpm pack`, but `npm publish` was rejected with `E404` (token permission/expiry). The newest version on npm is still `0.9.4`; CLI users can use "Path 2: local tarball" with the GitHub Release asset (or repack from the `v0.9.6` source). Rotate NPM_TOKEN or move to npm trusted publishing before the next release.
 
 First decide where you run it — the two entry points install differently, and they must not be mixed:
 
