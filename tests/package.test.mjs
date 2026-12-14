@@ -39,8 +39,8 @@ const PACKAGE_NAME = 'dsh-scout'
  * so it must be bumped by hand with every release. Do not read it back from the
  * manifest - a tautological assertion would stop catching a forgotten bump.
  */
-const RELEASE_VERSION = '0.9.4'
-const DSH_RANGE = '>=0.1.0-rc.6 <0.3.0-0'
+const RELEASE_VERSION = '0.9.5'
+const DSH_RANGE = '>=0.1.0-rc.6 <0.4.0-0'
 const NODE_RANGE = '>=22.19.0'
 const MAX_ICON_BYTES = 256 * 1024
 const ICON_EXTENSIONS = new Set(['.svg', '.png', '.jpg', '.jpeg', '.webp'])
@@ -416,14 +416,14 @@ test('fails closed on ranges and reports a section token once per line', () => {
   const prose = [
     '### 装上了吗（成功判据）',
     '',
-    '安装 `dsh-scout@0.9.2` 后打开详情页。',
+    '安装 `dsh-scout@0.9.4` 后打开详情页。',
     '',
     '### 下一节',
-    '`dsh-scout@0.9.2` 在第 6 行的历史段落里。',
+    '`dsh-scout@0.9.4` 在第 6 行的历史段落里。',
   ].join('\n')
   assert.deepEqual(
     guardFailures('README.md', prose),
-    ['README.md:3 pins 0.9.2 in the success-criteria section but package.json is 0.9.4'],
+    ['README.md:3 pins 0.9.4 in the success-criteria section but package.json is 0.9.5'],
     'the section scan must see the `@` token, and the same text outside the section must stay history',
   )
 
@@ -431,20 +431,20 @@ test('fails closed on ranges and reports a section token once per line', () => {
   const correctPinPlusStaleBare = [
     '### 装上了吗（成功判据）',
     '',
-    '安装：`i dsh-scout@0.9.4`，标题旁带 `v0.9.2`。',
+    '安装：`i dsh-scout@0.9.5`，标题旁带 `v0.9.4`。',
   ].join('\n')
   assert.deepEqual(
     guardFailures('README.md', correctPinPlusStaleBare),
-    ['README.md:3 pins v0.9.2 in the success-criteria section but package.json is 0.9.4'],
+    ['README.md:3 pins v0.9.4 in the success-criteria section but package.json is 0.9.5'],
     'a line is only skipped by the section scan when the pattern scan already reported it as offending',
   )
 
   // ... while a stale live pin is reported once, by the pattern scan, and the
   // section scan does not repeat the same line (the dedupe both implementations share).
-  const stalePinPlusStaleBare = correctPinPlusStaleBare.replace('`i dsh-scout@0.9.4`', '`i dsh-scout@0.9.2`')
+  const stalePinPlusStaleBare = correctPinPlusStaleBare.replace('`i dsh-scout@0.9.5`', '`i dsh-scout@0.9.4`')
   assert.deepEqual(
     guardFailures('README.md', stalePinPlusStaleBare),
-    ['README.md:3 pins dsh-scout@0.9.2 but package.json is 0.9.4 (npm install pin)'],
+    ['README.md:3 pins dsh-scout@0.9.4 but package.json is 0.9.5 (npm install pin)'],
     'a line the pattern scan already reported is not reported again by the section scan',
   )
 })
@@ -653,13 +653,13 @@ test('keeps the declared DSH range aligned with the range DSH enforces', () => {
   assert.equal(manifest.peerDependencies['@deepseek-ai/dsh-tools'], DSH_RANGE)
   assert.equal(manifest.peerDependencies['@deepseek-ai/cordis'], '>=4.0.2 <5')
   // The validator is a runtime dependency, so it is pinned to the same minor
-  // line the DSH host series itself resolves (`~3.18.4`). A caret range would
+  // line the DSH host series itself resolves (`~3.20.0`). A caret range would
   // admit 3.19.x and let the plugin validate Config objects with a different
   // build than the host that hands them over. Config identity survives that
   // (recognition goes through the global `Symbol.for('schemastery')`), so the
   // damage would be silent behavioural drift rather than a type error - which
   // is exactly why the range is asserted here instead of left to review.
-  assert.equal(manifest.dependencies['@deepseek-ai/schemastery'], '~3.18.4')
+  assert.equal(manifest.dependencies['@deepseek-ai/schemastery'], '~3.20.0')
   assert.ok(
     manifest.dependencies['@deepseek-ai/schemastery'].startsWith('~'),
     'the schemastery range must stay minor-locked to the host series, not float on a caret',

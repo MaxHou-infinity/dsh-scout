@@ -4,6 +4,16 @@ import {
   scoutStrings,
 } from './i18n.js'
 import type { ScoutLanguage } from './i18n.js'
+import {
+  auditCase,
+  computeCompleteness,
+} from './completeness.js'
+import type {
+  AuditIssue,
+  CompletenessGap,
+  CompletenessReport,
+  EvidenceAudit,
+} from './completeness.js'
 
 export {
   formatScoutString,
@@ -13,6 +23,26 @@ export {
   scoutStrings,
 } from './i18n.js'
 export type { ScoutLanguage, ScoutStrings } from './i18n.js'
+export {
+  auditCase,
+  completenessSummary,
+  computeCompleteness,
+  REQUIRED_ROLE_DIMENSIONS,
+  REPORT_SECTION_IDS,
+} from './completeness.js'
+export type {
+  AuditIssue,
+  AuditSeverity,
+  CompletenessCriterion,
+  CompletenessGap,
+  CompletenessGapCode,
+  CompletenessGrade,
+  CompletenessMetrics,
+  CompletenessReport,
+  EvidenceAudit,
+  ReportSectionId,
+  ReportSectionState,
+} from './completeness.js'
 
 export const EVIDENCE_LEVELS = ['E0', 'E1', 'E2', 'E3'] as const
 export type EvidenceLevel = typeof EVIDENCE_LEVELS[number]
@@ -811,6 +841,73 @@ function shortSourceLabel(source: ScoutSource): string {
   return clipText(candidate || source.title, 16)
 }
 
+/** Version stamped into `report.md` and `report.json`. */
+export const REPORT_SCHEMA_VERSION = 'dsh-scout.report.v1' as const
+
+/** Newest source capture date (or newest event date), used as the evidence basis. */
+export function evidenceDateOf(scoutCase: ScoutCase): string | null {
+  const dates = [
+    ...scoutCase.sources.map(source => source.capturedAt),
+    ...(scoutCase.events ?? []).map(event => event.at),
+  ]
+    .filter((value): value is string => typeof value === 'string' && value.length >= 10)
+    .map(value => value.slice(0, 10))
+    .sort()
+  return dates.at(-1) ?? null
+}
+
+const citationCount = (scoutCase: ScoutCase, sourceId: string): number => {
+  const identityUses = scoutCase.subject.identitySourceIds.includes(sourceId) ? 1 : 0
+  return identityUses + scoutCase.claims.filter(claim => claim.sourceIds.includes(sourceId)).length
+}
+
+const gapText = (gap: CompletenessGap, t: ReturnType<typeof scoutStrings>): string =>
+  formatScoutString(t.report.completeness.gaps[gap.code], {
+    count: gap.count ?? 0,
+    dimension: gap.dimension ? t.dimensions[gap.dimension] : '',
+    days: gap.days ?? 0,
+  })
+
+const auditMessageText = (issue: AuditIssue, t: ReturnType<typeof scoutStrings>): string =>
+  formatScoutString(t.report.audit.codes[issue.code].message, {
+    claimId: issue.refs[0] ?? '',
+    dimension: issue.dimension ? t.dimensions[issue.dimension] : '',
+    count: issue.count ?? 0,
+  })
+
+const auditFixText = (issue: AuditIssue, t: ReturnType<typeof scoutStrings>): string =>
+  formatScoutString(t.report.audit.codes[issue.code].fix, {
+    claimId: issue.refs[0] ?? '',
+    dimension: issue.dimension ? t.dimensions[issue.dimension] : '',
+    count: issue.count ?? 0,
+  })
+
+/** One-line human summary of a case event, localized. */
+function eventSummary(event: ScoutEvent, t: ReturnType<typeof scoutStrings>): string {
+  const detail = event.detail ?? {}
+  const text = (key: string) => (typeof detail[key] === 'string' ? detail[key] as string : '')
+  switch (event.type) {
+    case 'case_started':
+      return [text('companyName'), text('roleTitle')].filter(Boolean).join(' · ')
+    case 'source_added':
+    case 'source_updated':
+      return [text('sourceId'), text('title') ?? text('to')].filter(Boolean).join(' · ')
+    case 'claim_added':
+      return [text('claimId'), text('status'), text('dimension')].filter(Boolean).join(' · ')
+    case 'identity_verified':
+      return [text('legalEntity'), text('identityStatus')].filter(Boolean).join(' · ')
+    case 'claim_verified':
+      return [text('claimId'), text('evidenceLevel')].filter(Boolean).join(' · ')
+    case 'case_exported':
+      return text('targetDir')
+    case 'case_imported':
+    case 'case_rehydrated':
+      return text('sourceDir')
+    default:
+      return ''
+  }
+}
+
 /**
  * Stage-based evidence report (0.9.4 readability rework).
  *
@@ -822,6 +919,8 @@ function shortSourceLabel(source: ScoutSource): string {
 export function renderReport(scoutCase: ScoutCase, opts?: { language?: ScoutLanguage }): string {
   const t = scoutStrings(reportLanguage(opts?.language, scoutCase.language))
   const r = t.report
+  const completeness = computeCompleteness(scoutCase)
+  const audit = auditCase(scoutCase)
   const zh = t.language === 'zh-CN'
   const metaSep = zh ? ' ｜ ' : ' | '
   const labelValue = (label: string, value: string) => `${label}${zh ? '：' : ': '}${value}`
@@ -857,6 +956,7 @@ export function renderReport(scoutCase: ScoutCase, opts?: { language?: ScoutLang
   const dimensionText = (dimension: ClaimDimension) => t.dimensions[dimension]
 
   const claims = scoutCase.claims
+  const coverage = computeCoverage(scoutCase)
   const verified = claims.filter(claim => claim.status === 'verified')
   const openClaims = claims.filter(claim => claim.status !== 'verified')
   const materialOpen = openClaims.filter(claim => claim.impact !== 'informational')
@@ -924,6 +1024,13 @@ export function renderReport(scoutCase: ScoutCase, opts?: { language?: ScoutLang
   if (evidenceDate) metaParts.splice(2, 0, labelValue(r.meta.evidenceAsOf, evidenceDate))
   lines.push(`> ${metaParts.join(metaSep)}`)
   lines.push(`> ${labelValue(r.meta.objective, scoutCase.decisionObjective)}`)
+  const dossierParts = [
+    labelValue(r.meta.caseId, scoutCase.caseId),
+    labelValue(r.meta.reportVersion, REPORT_SCHEMA_VERSION),
+    labelValue(r.meta.completeness, `${completeness.score}/100 (${completeness.grade})`),
+    ...(completeness.asOf ? [labelValue(r.meta.evidenceBasis, completeness.asOf)] : []),
+  ]
+  lines.push(`> ${dossierParts.join(metaSep)}`)
   lines.push(r.readingGuide)
   lines.push(r.confidenceLegend)
   lines.push('')
@@ -943,6 +1050,44 @@ export function renderReport(scoutCase: ScoutCase, opts?: { language?: ScoutLang
     topConfirmations.forEach((item, index) => lines.push(`${index + 1}. ${item}`))
     lines.push('')
   }
+
+  // Completeness dashboard: the reader learns how much of the investigation
+  // exists before reading the evidence, and exactly what is missing.
+  lines.push(r.sections.completeness)
+  lines.push('')
+  lines.push(formatScoutString(r.completeness.scoreLine, {
+    score: completeness.score,
+    grade: completeness.grade,
+    label: r.completeness.gradeLabels[completeness.grade],
+  }))
+  lines.push(formatScoutString(r.completeness.evidenceLine, {
+    sources: completeness.metrics.sources,
+    e3: completeness.metrics.sourcesByLevel.E3,
+    e2: completeness.metrics.sourcesByLevel.E2,
+    e1: completeness.metrics.sourcesByLevel.E1,
+    e0: completeness.metrics.sourcesByLevel.E0,
+    hosts: completeness.metrics.distinctSourceHosts,
+    verified: completeness.metrics.claimsVerified,
+    open: completeness.metrics.claimsOpen,
+    untouched: completeness.metrics.untouchedDimensions,
+  }))
+  if (completeness.gaps.length) {
+    lines.push(r.completeness.missingHeading)
+    completeness.gaps.slice(0, 5).forEach(gap => lines.push(`  - ${gapText(gap, t)}`))
+    if (completeness.gaps.length > 5) lines.push(`  - +${completeness.gaps.length - 5} more`)
+  } else {
+    lines.push(r.completeness.missingNone)
+  }
+  if (completeness.nextGrade) {
+    lines.push(formatScoutString(r.completeness.nextGrade, {
+      grade: completeness.nextGrade,
+      points: completeness.pointsToNextGrade,
+      hint: completeness.gaps.length ? gapText(completeness.gaps[0], t) : r.completeness.missingNone,
+    }))
+  } else {
+    lines.push(r.completeness.maxGrade)
+  }
+  lines.push('')
 
   // S1 identity.
   lines.push(r.sections.identity)
@@ -1134,18 +1279,191 @@ export function renderReport(scoutCase: ScoutCase, opts?: { language?: ScoutLang
   }
   lines.push('')
 
+  // S7 decision basis: support, blockers, and the evidence that would flip it.
+  lines.push(r.sections.decisionBasis)
+  lines.push('')
+  lines.push(r.decisionBasis.supportHeading)
+  const supportItems: string[] = []
+  if (subject.identityStatus === 'verified') {
+    supportItems.push(formatScoutString(r.decisionBasis.supportIdentity, {
+      entity: subject.possibleLegalEntity ?? entityName,
+      registration: subject.registrationNumber ?? '—',
+      region: subject.registeredRegion ?? '—',
+    }))
+  } else if (subject.identityStatus === 'corroborated') {
+    supportItems.push(formatScoutString(r.decisionBasis.supportCorroborated, {
+      entity: subject.possibleLegalEntity ?? entityName,
+      hosts: new Set(scoutCase.sources.map(source => { try { return new URL(source.url ?? '').hostname } catch { return '' } }).filter(Boolean)).size,
+    }))
+  }
+  verified.slice(0, 4).forEach(claim => supportItems.push(formatScoutString(r.decisionBasis.supportVerified, {
+    dimension: dimensionText(claim.dimension),
+    text: clipText(claim.text, 90),
+  })))
+  if (supportItems.length) lines.push(...supportItems)
+  else lines.push(r.decisionBasis.none)
+  lines.push('')
+  lines.push(r.decisionBasis.blockerHeading)
+  const blockerItems: string[] = []
+  if (subject.identityStatus !== 'verified') {
+    blockerItems.push(formatScoutString(r.decisionBasis.blockerIdentity, { tier: tierText }))
+  }
+  if (materialOpen.length) {
+    blockerItems.push(formatScoutString(r.decisionBasis.blockerOpen, {
+      count: materialOpen.length,
+      blocking: materialOpen.filter(claim => claim.impact === 'blocking').length,
+    }))
+  }
+  if (conflictItems.length) {
+    blockerItems.push(formatScoutString(r.decisionBasis.blockerContradiction, { count: conflictItems.length }))
+  }
+  for (const dimension of requiredDimensions) {
+    if (!claims.some(claim => claim.dimension === dimension && claim.status === 'verified')) {
+      blockerItems.push(formatScoutString(r.decisionBasis.blockerDimension, { dimension: dimensionText(dimension) }))
+    }
+  }
+  if (blockerItems.length) lines.push(...blockerItems)
+  else lines.push(r.decisionBasis.none)
+  lines.push('')
+  lines.push(r.decisionBasis.flipHeading)
+  const flipItems: string[] = []
+  if (subject.identityStatus !== 'verified') {
+    flipItems.push(formatScoutString(r.decisionBasis.flipIdentity, { registration: subject.registrationNumber ?? '—' }))
+  }
+  for (const dimension of requiredDimensions) {
+    if (!claims.some(claim => claim.dimension === dimension && claim.status === 'verified')) {
+      flipItems.push(formatScoutString(r.decisionBasis.flipDimension, { dimension: dimensionText(dimension) }))
+    }
+  }
+  if (conflictItems.length) flipItems.push(r.decisionBasis.flipContradiction)
+  if (scoutCase.decision === 'PROCEED') flipItems.push(r.decisionBasis.flipKeep)
+  else if (!blockerItems.length) flipItems.push(r.decisionBasis.flipProceed)
+  if (flipItems.length) lines.push(...flipItems)
+  else lines.push(r.decisionBasis.none)
+  lines.push('')
+
+  // S8 evidence quality: what the report rests on, not just how many sources.
+  lines.push(r.sections.evidenceQuality)
+  lines.push('')
+  lines.push(formatScoutString(r.evidenceQuality.summary, {
+    sources: completeness.metrics.sources,
+    e3: completeness.metrics.sourcesByLevel.E3,
+    e2: completeness.metrics.sourcesByLevel.E2,
+    e1: completeness.metrics.sourcesByLevel.E1,
+    e0: completeness.metrics.sourcesByLevel.E0,
+    hosts: completeness.metrics.distinctSourceHosts,
+    oldest: completeness.metrics.oldestSourceAt ?? '—',
+    latest: completeness.metrics.latestSourceAt ?? '—',
+    stale: completeness.metrics.staleSources,
+  }))
+  lines.push(formatScoutString(r.evidenceQuality.citationLine, {
+    cited: completeness.metrics.citedSources,
+    orphan: completeness.metrics.orphanSources,
+  }))
+  lines.push(formatScoutString(r.evidenceQuality.claimLine, {
+    single: completeness.metrics.singleSourceClaims,
+    unsourced: completeness.metrics.unsourcedClaims,
+    noAction: completeness.metrics.claimsWithoutAction,
+  }))
+  lines.push(formatScoutString(r.evidenceQuality.dimensionLine, {
+    verifiedDims: completeness.metrics.verifiedDimensions,
+    untouched: completeness.metrics.untouchedDimensions,
+  }))
+  const singleSourceClaims = claims.filter(claim => claim.sourceIds.length === 1)
+  if (singleSourceClaims.length) {
+    lines.push('')
+    lines.push(r.evidenceQuality.singleSourceHeading)
+    singleSourceClaims.slice(0, 5).forEach(claim => lines.push(formatScoutString(r.evidenceQuality.singleSourceItem, {
+      claimId: claim.claimId,
+      text: clipText(claim.text, 80),
+      source: sourcesLabel(claim.sourceIds),
+    })))
+    if (singleSourceClaims.length > 5) lines.push(`- +${singleSourceClaims.length - 5} more`)
+  }
+  if (!singleSourceClaims.length && !completeness.metrics.orphanSources && !completeness.metrics.staleSources) {
+    lines.push(r.evidenceQuality.none)
+  }
+  lines.push('')
+
+  // S9 unknowns: untouched dimensions and claims explicitly left unresolved.
+  lines.push(r.sections.unknowns)
+  lines.push('')
+  const untouched = coverage.filter(item => item.untouched).map(item => dimensionText(item.dimension))
+  if (untouched.length) {
+    lines.push(formatScoutString(r.unknowns.untouchedLine, {
+      count: untouched.length,
+      dimensions: untouched.join(t.coverage.separator),
+    }))
+  }
+  const explicitUnknown = claims.filter(claim => claim.status === 'unknown' || claim.status === 'needs_verification')
+  if (explicitUnknown.length) {
+    lines.push(r.unknowns.claimHeading)
+    explicitUnknown.slice(0, 6).forEach(claim => lines.push(formatScoutString(r.unknowns.claimItem, {
+      dimension: dimensionText(claim.dimension),
+      text: clipText(claim.text, 90),
+      action: clipText(claim.nextAction, 70),
+    })))
+    if (explicitUnknown.length > 6) lines.push(`  - +${explicitUnknown.length - 6} more`)
+  }
+  if (!untouched.length && !explicitUnknown.length) lines.push(r.unknowns.none)
+  lines.push('')
+
+  // S10 next actions: one ranked list, each item carrying the reason it matters.
+  lines.push(r.sections.nextActions)
+  lines.push('')
+  const seriousIssues = audit.issues.filter(issue => issue.severity !== 'info')
+  const actionIssues = (seriousIssues.length ? seriousIssues : audit.issues).slice(0, 8)
+  if (actionIssues.length) {
+    actionIssues.forEach((issue, index) => {
+      lines.push(formatScoutString(r.nextActions.item, {
+        index: index + 1,
+        severity: r.audit.severity[issue.severity],
+        action: auditFixText(issue, t),
+      }) + formatScoutString(r.nextActions.why, { why: auditMessageText(issue, t) }))
+    })
+  } else {
+    lines.push(r.nextActions.none)
+  }
+  lines.push('')
+
+  // Audit appendix: every issue and its fix, so the score is explainable.
+  lines.push(r.audit.heading)
+  lines.push('')
+  lines.push(formatScoutString(r.audit.scoreLine, {
+    score: audit.score,
+    grade: audit.grade,
+    blocking: audit.counts.blocking,
+    material: audit.counts.material,
+    info: audit.counts.info,
+  }))
+  if (audit.issues.length) {
+    audit.issues.slice(0, 12).forEach(issue => {
+      lines.push(formatScoutString(r.audit.issueLine, {
+        severity: r.audit.severity[issue.severity],
+        message: auditMessageText(issue, t),
+      }))
+      lines.push(formatScoutString(r.audit.fixLine, { fix: auditFixText(issue, t) }))
+    })
+    if (audit.issues.length > 12) lines.push(`- +${audit.issues.length - 12} more`)
+  } else {
+    lines.push(r.audit.clean)
+  }
+  lines.push('')
+
   // Appendices: the technical audit trail.
   lines.push(r.sections.appendixSources)
   lines.push('')
   if (scoutCase.sources.length) {
     lines.push(...table(
-      [r.tableHeaders.id, r.tableHeaders.source, r.tableHeaders.type, r.tableHeaders.level, r.tableHeaders.capturedAt],
+      [r.tableHeaders.id, r.tableHeaders.source, r.tableHeaders.type, r.tableHeaders.level, r.tableHeaders.host, r.tableHeaders.capturedAt, r.tableHeaders.citations],
       scoutCase.sources.map(source => [
         source.sourceId,
         clipText(source.title, 42),
         r.sourceTypes[source.type],
         r.levelLabels[source.evidenceLevel],
+        sourceHost(source) || '—',
         source.capturedAt?.slice(0, 10) ?? '—',
+        String(citationCount(scoutCase, source.sourceId)),
       ]),
     ))
     for (const source of scoutCase.sources) {
@@ -1170,12 +1488,14 @@ export function renderReport(scoutCase: ScoutCase, opts?: { language?: ScoutLang
   lines.push('')
   if (claims.length) {
     lines.push(...table(
-      [r.tableHeaders.summary, r.tableHeaders.stage, r.tableHeaders.impact, r.tableHeaders.source, r.tableHeaders.next],
+      [r.tableHeaders.summary, r.tableHeaders.stage, r.tableHeaders.impact, r.tableHeaders.source, r.tableHeaders.confidence, r.tableHeaders.history, r.tableHeaders.next],
       claims.map(claim => [
         clipText(claim.text, 42),
         `${statusText(claim)} · ${levelText(claim.evidenceLevel)}`,
         impactText(claim.impact),
         claim.sourceIds.join(', ') || '—',
+        clipText(claim.confidenceNote, 28),
+        claim.history?.length ? String(claim.history.length) : '—',
         clipText(claim.nextAction, 26),
       ]),
     ))
@@ -1213,9 +1533,117 @@ export function renderReport(scoutCase: ScoutCase, opts?: { language?: ScoutLang
   }
   lines.push(...table([r.tableHeaders.code, r.tableHeaders.label, r.tableHeaders.meaning], glossaryRows))
   lines.push('')
+
+  lines.push(r.sections.appendixTimeline)
+  lines.push('')
+  // Export/import/rehydration events are bookkeeping, not evidence. Keeping
+  // them out of the human timeline makes `report.md` stable across an export
+  // (the export itself appends one), while `report.json` still carries them.
+  const timelineTypes = new Set(['case_started', 'source_added', 'source_updated', 'claim_added', 'identity_verified', 'claim_verified'])
+  const events = (scoutCase.events ?? []).filter(event => timelineTypes.has(event.type))
+  if (events.length) {
+    if (events.length > 40) lines.push(`- +${events.length - 40} earlier event(s) omitted`)
+    for (const event of events.slice(-40)) {
+      const at = event.at.length >= 16 ? event.at.slice(0, 16).replace('T', ' ') : event.at
+      const summary = eventSummary(event, t)
+      lines.push(`- ${at} · ${r.eventTypes[event.type]}${summary ? ` · ${clipText(summary, 100)}` : ''}`)
+    }
+  } else {
+    lines.push('- —')
+  }
+  lines.push('')
   lines.push(t.reportDisclaimer)
   lines.push('')
   return lines.join('\n')
+}
+
+export interface ReportAction {
+  priority: 'blocking' | 'material' | 'info'
+  code: string
+  action: string
+  why: string
+  dimension?: ClaimDimension
+  refs: string[]
+}
+
+/** Machine-readable companion of `report.md`; exported as `report.json`. */
+export interface ScoutReportJson {
+  schemaVersion: typeof REPORT_SCHEMA_VERSION
+  case: {
+    caseId: string
+    title: string
+    language: string
+    decision: Decision
+    decisionReason: string
+    decisionReasonCode?: DecisionReasonCode
+    objective: string
+    role: ScoutCase['role']
+    evidenceAsOf: string | null
+  }
+  identity: ScoutCase['subject']
+  evidence: {
+    metrics: CompletenessReport['metrics']
+    sources: ScoutSource[]
+  }
+  claims: ScoutClaim[]
+  coverage: DimensionCoverage[]
+  interviewQuestions: string[]
+  completeness: CompletenessReport
+  audit: EvidenceAudit & { issues: Array<AuditIssue & { message: string; fix: string }> }
+  nextActions: ReportAction[]
+  timeline: Array<ScoutEvent & { summary: string }>
+}
+
+/**
+ * Build the complete, language-aware report object. This is the same content
+ * `renderReport` renders, expressed for machines; both are produced from the
+ * same case so a reader and an integration never disagree about the verdict.
+ */
+export function buildReportJson(scoutCase: ScoutCase, opts?: { language?: ScoutLanguage; asOf?: string }): ScoutReportJson {
+  const t = scoutStrings(reportLanguage(opts?.language, scoutCase.language))
+  const completeness = computeCompleteness(scoutCase, opts?.asOf ? { asOf: opts.asOf } : {})
+  const audit = auditCase(scoutCase, opts?.asOf ? { asOf: opts.asOf } : {})
+  const localizedIssues = audit.issues.map(issue => ({
+    ...issue,
+    message: auditMessageText(issue, t),
+    fix: auditFixText(issue, t),
+  }))
+  const seriousIssues = localizedIssues.filter(issue => issue.severity !== 'info')
+  const nextActions: ReportAction[] = (seriousIssues.length ? seriousIssues : localizedIssues).map(issue => ({
+    priority: issue.severity,
+    code: issue.code,
+    action: issue.fix,
+    why: issue.message,
+    ...(issue.dimension ? { dimension: issue.dimension } : {}),
+    refs: issue.refs,
+  }))
+  return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    case: {
+      caseId: scoutCase.caseId,
+      title: scoutCase.title,
+      language: scoutCase.language,
+      decision: scoutCase.decision,
+      decisionReason: scoutCase.decisionReason,
+      ...(scoutCase.decisionReasonCode ? { decisionReasonCode: scoutCase.decisionReasonCode } : {}),
+      objective: scoutCase.decisionObjective,
+      role: scoutCase.role,
+      evidenceAsOf: completeness.asOf ?? evidenceDateOf(scoutCase),
+    },
+    identity: scoutCase.subject,
+    evidence: { metrics: completeness.metrics, sources: scoutCase.sources },
+    claims: scoutCase.claims,
+    coverage: computeCoverage(scoutCase),
+    interviewQuestions: generateInterviewQuestions(scoutCase, { language: t.language }),
+    completeness,
+    audit: {
+      ...audit,
+      issues: localizedIssues,
+      fixes: [...new Set(localizedIssues.map(issue => issue.fix))],
+    },
+    nextActions,
+    timeline: (scoutCase.events ?? []).map(event => ({ ...event, summary: eventSummary(event, t) })),
+  }
 }
 
 export function appendEvent(scoutCase: ScoutCase, event: ScoutEvent): ScoutCase {
@@ -1232,6 +1660,7 @@ export const EXPORT_FILE_NAMES = [
   'claims.json',
   'events.jsonl',
   'report.md',
+  'report.json',
 ] as const
 
 /**
@@ -1267,12 +1696,15 @@ export function exportCaseFiles(
     'claims.json': `${JSON.stringify(scoutCase.claims, null, 2)}\n`,
     'events.jsonl': events.length ? `${events.map(event => JSON.stringify(event)).join('\n')}\n` : '',
     'report.md': renderReport(scoutCase, opts),
+    'report.json': `${JSON.stringify(buildReportJson(scoutCase, opts), null, 2)}\n`,
   }
 }
 
 /** Rebuild a case from the five-file export payloads, validating structure. */
 export function importCaseFromFiles(files: Record<string, string>): ScoutCase {
-  const missing = EXPORT_FILE_NAMES.filter(name => !(name in files) && name !== 'report.md')
+  // report.md and report.json are rendered companions: older or partial
+  // archives without them still import, while the four data files are required.
+  const missing = EXPORT_FILE_NAMES.filter(name => !(name in files) && name !== 'report.md' && name !== 'report.json')
   if (missing.length) throw new Error(`Missing export files: ${missing.join(', ')}`)
   const parseJson = (name: string): unknown => {
     try {
@@ -1442,6 +1874,43 @@ export function renderComparison(cases: ScoutCase[], opts?: { language?: ScoutLa
     }
     if (mergedQuestions.length >= 12) break
   }
+  const completenessReports = cases.map(scoutCase => computeCompleteness(scoutCase))
+  const completenessSection = [
+    t.comparison.completenessHeading,
+    '',
+    t.comparison.completenessTableHeader,
+    t.comparison.completenessTableSeparator,
+    ...cases.map((scoutCase, index) => {
+      const report = completenessReports[index]
+      const gap = report.gaps.length ? gapText(report.gaps[0], t) : t.comparison.noGap
+      return formatScoutString(t.comparison.completenessRow, {
+        title: scoutCase.title.replace(/\|/g, '/'),
+        score: report.score,
+        grade: report.grade,
+        verified: report.metrics.claimsVerified,
+        open: report.metrics.claimsOpen,
+        untouched: report.metrics.untouchedDimensions,
+        gap: gap.replace(/\|/g, '/'),
+      })
+    }),
+    '',
+  ]
+  const coverageSection = [
+    t.comparison.coverageHeading,
+    '',
+    formatScoutString(t.comparison.coverageTableHeader, { cases: cases.map(scoutCase => scoutCase.caseId).join(' | ') }),
+    formatScoutString(t.comparison.coverageTableSeparator, { separators: cases.map(() => '---').join('|') }),
+    ...CLAIM_DIMENSIONS.map(dimension => formatScoutString(t.comparison.coverageRow, {
+      dimension: t.dimensions[dimension],
+      cells: cases.map(scoutCase => {
+        const group = scoutCase.claims.filter(claim => claim.dimension === dimension)
+        if (!group.length) return '—'
+        const verified = group.filter(claim => claim.status === 'verified').length
+        return `${verified}/${group.length - verified}`
+      }).join(' | '),
+    })),
+    '',
+  ]
   return [
     formatScoutString(t.comparison.title, { count: cases.length }),
     '',
@@ -1453,6 +1922,8 @@ export function renderComparison(cases: ScoutCase[], opts?: { language?: ScoutLa
     '',
     ...compareTable,
     '',
+    ...completenessSection,
+    ...coverageSection,
     t.comparison.detailHeading,
     '',
     ...sections,

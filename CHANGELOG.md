@@ -4,6 +4,33 @@
 
 本文件从 0.9.1 开始记录；0.9.0 及更早版本的变更见仓库的 git tag。
 
+## [0.9.5] - 2026-12-14
+
+**待发布**（2026-12-14 开发完成，等待发布 workflow 回填 npm 事实）。0.9.5 的主题是「**兼容最新 DSH + 把工具输出升级为可审计的完整档案**」：0.9.4 在桌面 App 当前的 DSH `0.3.0-rc.1` 上会被插件管理器的 `engines.dsh` 门禁直接拒绝；本版把范围扩到 `>=0.1.0-rc.6 <0.4.0-0` 并在 0.3 的 root tool registry 上实跑通过。报告不再只是“读得下去”，而是对**完整度**负责：新增 0-100 分 / A-D 等级、决策依据与反证路径、证据质量、未知项、排序行动清单、证据审计，以及机器可读的 `report.json` 与 SHA-256 导出清单。
+
+### Added
+
+- **报告完整度合同**：`computeCompleteness()` 以 10 个维度加权（主体、三个必需岗位维度、已核验比例、来源质量、来源独立性、结论有源、可行动性、风险覆盖、新鲜度，矛盾扣分），输出 `score`、`grade`、`gaps`、`metrics`、`sections`；报告新增 `## 报告完整度` 区块，写明“还缺什么”与“到下一档还差多少分”。
+- **决策依据 / 证据质量 / 未知项 / 下一步 / 证据审计**：报告新增 `## 7–10` 与审计区块。决策依据给出支撑、阻断与**会改变判断的证据**；证据质量给出官方/独立/单方来源分层、独立域名、超 180 天来源、孤立来源、单来源结论；未知项显式列出未调查维度与 unknown/needs_verification 结论；下一步按阻断/重要排序；审计逐条给出问题与修复。
+- **`scout_audit` 工具（第 13 个）**：只返回 `{ caseId, score, grade, counts, issues, fixes, completeness }`，按严重度列出每个证据问题与修复动作，适合在结论/导出前单独调用。
+- **`scout_report` 结构化输出**：返回值新增 `completeness`、`audit`、`reportJson`；`reportJson` 是 `dsh-scout.report.v1` 的完整档案（决策、主体、来源指标、台账、覆盖度、问题、行动、时间线）。
+- **导出新增 `report.json` 与 SHA-256 清单**：六文件导出（case/sources/claims/events/report.md/report.json）+ 完成标记；`scout_export` 返回 `manifest: [{ name, bytes, sha256 }]` 与 `totalBytes`，离开插件后仍可独立校验。
+- **对比报告新增完整度与覆盖度矩阵**：`scout_compare` 增加每个案例的完整度/等级/缺口，以及 11 个调查维度的已核验/待确认矩阵。
+- **变更类工具回报完整度**：mutation envelope 新增 `completeness: { score, grade, gaps, gapText? }`；render 增加一行 `complete: N/100 (G)`，仍受 1024 B 整串上限约束。
+
+### Changed
+
+- **DSH 兼容范围**：`engines.dsh` 与 `peerDependencies['@deepseek-ai/dsh-tools']` 由 `>=0.1.0-rc.6 <0.3.0-0` 扩到 `>=0.1.0-rc.6 <0.4.0-0`；devDependencies 升级到 `@deepseek-ai/dsh-tools@0.3.0-rc.1` / `@deepseek-ai/cordis@4.2.0`，schemastery 对齐宿主 `~3.20.0`，新增 `@types/node` 构建依赖。
+- **导出契约从五文件升级为六文件**：`report.json` 是同一份档案的机器可读副本；`scout_import` 仍兼容没有 `report.md` / `report.json` 的旧五文件导出。
+- **报告时间线只保留证据事件**：`case_exported` / `case_imported` / `case_rehydrated` 属于簿记，不再进入人类可读时间线（仍完整保留在 `report.json` 与 `events.jsonl`），因此同一 case 的 `report.md` 在导出前后保持稳定。
+- **正文继续避免内部代码**：`E3` / `E2` 与内部枚举只留在附录术语表与台账；主体核验等级、决策依据、审计文案改用人话。
+
+### Fixed
+
+- **0.9.4 在 DSH 0.3.0-rc.1 上无法安装**：插件管理器以 `engines.dsh` 判定不兼容并回滚安装（实测 `installation rejected ... requirements {"engines.dsh":">=0.1.0-rc.6 <0.3.0-0"}`）。0.9.5 扩大范围并在该版本上跑通 install → mount → real tool calls → export → cold restart → uninstall。
+- **报告不再“看起来完整”**：此前报告没有完整度、证据质量、未知项与反证路径，读者无法判断哪些结论只是骨架；现在完整度分数与缺口直接进入正文，且每次 mutation 都回报。
+- **导出无法自证完整性**：新增每文件 SHA-256 与总字节数，配合完成标记形成可外部校验的清单。
+
 ## [0.9.4] - 2026-11-07
 
 **已发布**（2026-11-07）：npm `dsh-scout@0.9.4`（`dist-tags.latest` = `0.9.4`），tarball `https://registry.npmjs.org/dsh-scout/-/dsh-scout-0.9.4.tgz`（**25 个文件**，unpacked 681.7 kB，asset 196,111 B），shasum `931e71f1481677f342e047bba1ca0045ff4835fe`，integrity `sha512-oMbdYkdONPmKVtY5hz/6YS+aj/YfYoP976MNk5RdyE/FxCaSAFXpE387HHPP6u0UpYYvldp+aNTjJ78uLK0C4w==`，带 **Sigstore provenance**（attestations 由 npm registry 提供）。由 GitHub Actions 以 `npm publish --provenance --access public` 发布；git tag `v0.9.4`（annotated，指向 `96d3f89`）与 GitHub Release `v0.9.4`（附件 `dsh-scout-0.9.4.tgz`，196,111 B）同批创建；发布 workflow run `42345995305` success（四版本 release gate → `pnpm pack` → npm publish → GitHub Release）。发布前验收：`npm test` **158/158**、`test:profile` PASS（六步真实宿主链，dsh 0.2.1-rc.5）、`npm run test:acceptance` **15/15**、`env -u DSH_BIN npm run check:release` **4/4 PASS**。

@@ -11,6 +11,8 @@
 
 一句话说清楚：**它让 AI 帮你回答——"这家公司和这个岗位，值得进入下一轮吗？面试中还有哪些事项必须核验？"** 并且，每一个结论都挂靠真实的来源，绝不把"公司自述"或"融资新闻"当成已经核实的事实。
 
+> **0.9.5（当前版本）**：一是**兼容 DSH 0.3.0-rc.1**（`engines.dsh` 扩到 `>=0.1.0-rc.6 <0.4.0-0`，工具注册在 0.3 的 root registry 下实测可用）；二是把每次工具输出升级为**可审计的完整档案**——报告新增**完整度评分/等级、决策依据、证据质量、未知项、排序行动清单与证据审计**，新增 `scout_audit` 工具，导出新增机器可读的 `report.json` 与 SHA-256 清单。目标不是“写得更长”，而是让读者一眼看出：这份报告还缺什么、为什么还不能下结论、下一步补哪一条证据最值。
+
 ## 命名
 
 - **Scout**：侦察兵先于你抵达目标——背调、尽调、取证、面试准备。包名与仓库名保持 `dsh-scout`，让安装引用稳定。
@@ -69,11 +71,13 @@ scout_verify_identity 用 E3 官方源核验公司主体（可选但强烈建议
    │
 scout_verify_claim   用更强证据把结论提升为 verified（保留历史）
    │
-scout_report / scout_questions  生成报告 / 派生面试问题
+scout_audit          量化完整度（0-100 / A-D）并列出阻断缺口
    │
-scout_compare        多个案例并排对比（决策/主体/风险/问题）
+scout_report / scout_questions  生成完整档案 / 派生面试问题
    │
-scout_export / scout_import  落盘持久化（五文件 + 完成标记），换会话可恢复
+scout_compare        多个案例并排对比（决策/完整度/覆盖度/风险/问题）
+   │
+scout_export / scout_import  落盘持久化（六文件 + 完成标记 + SHA-256 清单），换会话可恢复
 ```
 
 也可以用显式入口驱动：`/scout status|questions|report|export`（见下文「命令与 Skill」）。
@@ -95,13 +99,19 @@ scout_export / scout_import  落盘持久化（五文件 + 完成标记），换
 生成的报告包含：
 
 - **判断**：`PROCEED` / `VERIFY` / `STOP`（附理由）
+- **报告完整度（0.9.5 新增）**：0-100 分与 A-D 等级，按 10 个维度加权（主体、必需维度、已核验比例、来源质量/独立性、结论有源、可行动性、风险覆盖、新鲜度），并列出**还缺什么**与**到下一档还差多少分**
+- **决策依据（0.9.5 新增）**：支撑证据 / 阻断事项 / **什么证据会改变判断**——报告第一次明确写出“反证路径”
+- **证据质量（0.9.5 新增）**：来源按官方/独立/单方分层、独立域名数、采集时间范围、超过 180 天的来源、被引用/孤立来源、单来源结论
+- **未知项（0.9.5 新增）**：未调查维度与显式标为 unknown / needs_verification 的结论，不再只藏在附录里
+- **下一步行动（0.9.5 新增）**：按阻断/重要排序，每条带“为什么”和修复动作
 - **Key supporting evidence**：最有力的已核验结论
 - **Blocking or unresolved risks**：阻断推进的风险与未知项
 - **Verification checklist**：所有待核验的阻断/重要事项 + 各自的下一步动作（直接当面试行动清单用）
-- **Coverage（0.9.1 新增）**：11 个调查维度各自的「已核验 / 待核验 / 未调查」计数，并单列**未调查维度**——报告因此不只是证据清单，也是尽调进度
-- **Claim ledger**：全部结论台账（状态/证据等级/影响/来源/置信说明）
-- **Sources**：带 URL 的来源清单（可点击回溯）
+- **Coverage**：11 个调查维度各自的「已核验 / 待核验 / 未调查」计数，并单列**未调查维度**
+- **Claim ledger**：全部结论台账（状态/证据等级/影响/来源/置信说明/修订次数）
+- **Sources**：带 URL、域名、采集日期与引用次数的来源清单（可点击回溯）
 - **Interview questions**：建议的面试反问（未调查维度的问题优先）
+- **证据审计（0.9.5 新增）**：每条问题按严重度列出并给出修复动作；同内容另存为 `report.json`，供程序读取
 
 ## 安装
 
@@ -123,18 +133,18 @@ error: profile "desktop" is managed exclusively by the Electron application
 这是 CLI 里**按 profile 名**的硬拒绝，该 profile 的**所有** `dsh plugin` 子命令都会命中——包括下面兼容性小节里的 `allow-version`。请在**侧边栏 → 插件页**（安装、启用、移除都在这一页）里安装：
 
 ```sh
-dsh-scout@0.9.4
+dsh-scout@0.9.5
 ```
 
 > 版本务必显式写死。pnpm ≥ 11 默认启用最小发布年龄（minimum release age）供应链保护，裸包名会让刚发布的版本被静默跳过、回退到旧版（0.9.2 发布后立即安装曾解析到 0.9.0）；写上精确版本后 pnpm 会把它记入 profile 的 `minimumReleaseAgeExclude`（输出里打印 `Added 1 entry to …`）。
 
-装完不需要重启：实测 12 个 `scout_*` 工具即时注入当前会话。桌面会话的 cwd 与 CLI 不同，建议在 profile 的 `cordis.patch.yml` 里给 `scoutDir` 配绝对路径（见下文「配置」）。
+装完不需要重启：实测 13 个 `scout_*` 工具即时注入当前会话。桌面会话的 cwd 与 CLI 不同，建议在 profile 的 `cordis.patch.yml` 里给 `scoutDir` 配绝对路径（见下文「配置」）。
 
 ### 路径 1：CLI（npm，推荐）
 
 ```sh
 # 把 <your-profile> 换成你自己的 profile 名，不要照抄示例
-dsh plugin --profile <your-profile> add dsh-scout@0.9.4
+dsh plugin --profile <your-profile> add dsh-scout@0.9.5
 ```
 
 <details>
@@ -154,8 +164,8 @@ ls ~/.dsh/profiles          # 或用 $DSH_HOME/profiles
 ### 路径 2：本地 tarball（离线 / 可复现）
 
 ```sh
-pnpm pack                                        # 生成 dsh-scout-0.9.4.tgz
-dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.4.tgz"
+pnpm pack                                        # 生成 dsh-scout-0.9.5.tgz
+dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.5.tgz"
 ```
 
 ### 其他安装方式与取舍
@@ -164,9 +174,9 @@ dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.4.tgz"
 |---|---|---|---|
 | npm（路径 1） | ✅ 自带 `dist/` | ❌（实测 `pendingBuilds: []`） | **推荐** |
 | 本地 tarball（路径 2） | ✅（`pnpm pack` 产物） | ❌ | 离线 / 自测 |
-| git：`github:MaxHou-infinity/dsh-scout#v0.9.4` | ❌（仓库不含 `dist/`） | ✅ `prepare` 会跑 `tsc`，并安装 devDependencies | **不推荐**；只在需要未发布提交时使用 |
+| git：`github:MaxHou-infinity/dsh-scout#v0.9.5` | ❌（仓库不含 `dist/`） | ✅ `prepare` 会跑 `tsc`，并安装 devDependencies | **不推荐**；只在需要未发布提交时使用 |
 
-git 路径的 ref 必须是**真实存在的 tag 或 commit**：仓库自 `v0.3.0` 起共 11 个 tag（`v0.3.0` … `v0.9.3`；`v0.9.1` 是本地迭代版、未打 tag），本次发布创建 `v0.9.4`。它也是三条路径里唯一会执行代码的：仓库不含 `dist/`，装完必然在本地构建，pnpm 可能要求为 `dsh-scout` 显式添加 `allowBuilds`（只放行你审查过的固定版本）。
+git 路径的 ref 必须是**真实存在的 tag 或 commit**：仓库自 `v0.3.0` 起共 12 个 tag（`v0.3.0` … `v0.9.4`；`v0.9.1` 是本地迭代版、未打 tag），本次发布创建 `v0.9.5`。它也是三条路径里唯一会执行代码的：仓库不含 `dist/`，装完必然在本地构建，pnpm 可能要求为 `dsh-scout` 显式添加 `allowBuilds`（只放行你审查过的固定版本）。
 
 > 桌面 App 自带 node / pnpm 运行时（实测 node 24.21.0 + pnpm 11.7.0），**无需**安装 Node；「Node ≥ 22.19」只对 CLI / 门禁路径成立。
 
@@ -174,10 +184,10 @@ git 路径的 ref 必须是**真实存在的 tag 或 commit**：仓库自 `v0.3.
 
 **桌面 App**
 
-1. **侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.4`——版本号只在这一页（列表卡片上只有「实验性 / 异常」状态标签）；
+1. **侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.5`——版本号只在这一页（列表卡片上只有「实验性 / 异常」状态标签）；
 2. **设置 → 内置插件 → 插件列表**：`dsh-scout` 行是 **已启用**、运行状态 **运行中**，不是 **已停用** / **启动失败** / **条件启用**（这一页**不显示版本号**）；
-3. 新开一轮对话，工具列表里出现 12 个 `scout_*` 工具；
-4. 输入 `/scout status <caseId>` 能命中命令，且输出末尾带插件版本（`· dsh-scout 0.9.4`）——桌面看不到 stderr 与日志，这是确认运行时真正加载了哪个版本的自证面。
+3. 新开一轮对话，工具列表里出现 13 个 `scout_*` 工具；
+4. 输入 `/scout status <caseId>` 能命中命令，且输出末尾带插件版本（`· dsh-scout 0.9.5`）——桌面看不到 stderr 与日志，这是确认运行时真正加载了哪个版本的自证面。
 
 **CLI**
 
@@ -186,7 +196,7 @@ git 路径的 ref 必须是**真实存在的 tag 或 commit**：仓库自 `v0.3.
 dsh --profile <your-profile> --dump-config | grep -A2 'dsh-scout'
 ```
 
-但**组合进去 ≠ 运行时挂上了**：最可靠的判据始终是「12 个 `scout_*` 工具是否出现」「`/scout` 是否命中」。
+但**组合进去 ≠ 运行时挂上了**：最可靠的判据始终是「13 个 `scout_*` 工具是否出现」「`/scout` 是否命中」。
 
 CLI 在运行时不兼容时会把插件行置为 disabled，进程只在 stderr 打一行 `dsh: disabling profile plugin <row>: <reason>`——现象是"插件没生效"，不是显眼的红色报错。**桌面 App 看不到 stderr**（实测 Electron 主进程的 fd0/fd1/fd2 都指向 `/dev/null`，`~/Library/Logs/DeepSeek Harness/` 为空目录、全盘没有 DSH 运行日志），桌面排障只能走 GUI：**设置 → 内置插件 → 插件列表**按「会话插件 / 全局插件」分组，用 **已启用 / 已停用 / 启动失败 / 条件启用** 标签与 **运行中 / 启动失败 / 等待依赖 / 未运行** 运行状态回答"装没装、为什么没生效"（这一页**没有版本号**）——启动时被禁用的插件行（peer 不匹配是其中一种）会以「已停用」出现在这里，宿主侧的投影就是 `enabled: !entry.disabled`；那行被丢进 `/dev/null` 的 stderr，答案其实已经在 GUI 里。装的是哪一版，去**侧边栏 → 插件页**打开该插件的详情页看 `v{version}`。
 
@@ -240,7 +250,7 @@ dsh plugin --profile <name> revoke-version <package>@<version> --dsh-version <ex
 
 ```json
 {
-  "dsh-scout@0.9.4": ["0.2.1-rc.5"]
+  "dsh-scout@0.9.5": ["0.2.1-rc.5"]
 }
 ```
 
@@ -248,28 +258,29 @@ dsh plugin --profile <name> revoke-version <package>@<version> --dsh-version <ex
 
 #### 已实测版本矩阵
 
-**`dsh-scout@0.9.4` 已在四个精确 DSH 版本上实测通过**（2026-11-07 发布前，隔离 profile，四个 binary 均从 npm 真实取用、非本机 DSH）：覆盖安装、冷启动、工具挂载、**六步真实宿主门禁**（`scout_start` → 导出 → 冷重启 → 惰性回填 → 跨语言导入 → 卸载，外加「标记缺失 / `complete:false`」两个负向对照）和卸载。完整门禁由 `npm run check:release` 执行，实测输出：
+**`dsh-scout@0.9.5` 已在五个精确 DSH 版本上实测通过**（隔离 profile，binary 从 npm 真实取用）：覆盖安装、冷启动、工具挂载、**六步真实宿主门禁**（`scout_start` → 导出 → 冷重启 → 惰性回填 → 跨语言导入 → 卸载，外加「标记缺失 / `complete:false`」两个负向对照）和卸载。 `0.3.0-rc.1` 是桌面 App 当前运行时；0.9.4 正是被它的 `engines.dsh` 上限拒绝（`installation rejected ... requirements {"engines.dsh":">=0.1.0-rc.6 <0.3.0-0"}`），0.9.5 把范围扩到 `<0.4.0-0` 并在该版本上实跑通过。完整门禁由 `npm run check:release` 执行，实测输出：
 
 ```text
-dsh-scout release gate: PASS (4 DSH versions, >=0.1.0-rc.6 <0.3.0-0)
+dsh-scout release gate: PASS (5 DSH versions, >=0.1.0-rc.6 <0.4.0-0)
 ```
 
-| DSH 版本 | npm 渠道（2026-10-12 核对） | 0.9.4（已发布）结果 |
+| DSH 版本 | 角色 | 0.9.5（候选） |
 | --- | --- | --- |
 | `0.1.0-rc.6` | 兼容范围下界 | 通过 |
 | `0.1.2-rc.1` | 旧版回归 | 通过 |
-| `0.2.0-rc.2` | `latest` / `next` | 通过 |
-| `0.2.1-alpha.2` | `alpha` | 通过 |
+| `0.2.0-rc.2` | 0.2 线回归 | 通过 |
+| `0.2.1-alpha.2` | 0.2 alpha 回归 | 通过 |
+| `0.3.0-rc.1` | **桌面 App 当前运行时（0.9.4 被拒绝的版本）** | 通过 |
 
-本表此前记录过 **0.9.0**、**0.9.1** 与 **0.9.3** 的候选/已发布结果；0.9.4 沿用同一 `peerDependencies` 与 `engines.dsh` 范围（**没有变化**）：本版改的是运行时 fs 沙箱接缝、阶段式报告与证据分档，并用同一道门禁在同样四个精确版本上复跑通过（4/4），故更新为本版本。**0.9.4 已发布到 npm**（`dist-tags.latest` = `0.9.4`）：发布 workflow（run `42345995305`）在 `pnpm pack` 之前跑了同一道四版本门禁，所以上表验证的就是最终发布的这份 0.9.4。上一版 **0.9.3 已发布到 npm**（`dist-tags.latest` = `0.9.3`）：发布 workflow（run `38428072425`）在 `pnpm pack` 之前跑了同一道四版本门禁，所以当时这张表记录的 0.9.3 四版本通过，就是最终发布的那份。**0.9.2 已发布到 npm**（`dist-tags.latest` = `0.9.2`）：发布 workflow（run `38406696598`）在 `pnpm pack` 之前跑了同一道四版本门禁，所以更早一次记录同样对应最终发布的产物。npm 渠道那一列仍是 2026-10-12 的核对结果，本次复跑未重新核对。0.9.1 新增的 `/scout` 命令与 Skill 走可选绑定，宿主没有对应服务时静默跳过，不影响加载。
+本表此前记录过 **0.9.0**、**0.9.1**、**0.9.3** 与 **0.9.4** 的候选/已发布结果。0.9.4 发布时的范围仍是 `<0.3.0-0`，因此 0.3.0-rc.1 会在插件管理器的兼容性门禁处被拒绝；0.9.5 的范围与 peer 同步扩到 `<0.4.0-0`，并新增 DSH 0.3 的 root tool registry 回归。**0.9.4 已发布到 npm**（`dist-tags.latest` = `0.9.4`，run `42345995305`）；更早的 **0.9.2 已发布到 npm**（run `38406696598`），0.9.3 的发布 run 为 `38428072425`。本版 0.9.5 故更新为本版本（候选）：发布 workflow 在 `pnpm pack` 之前运行同一道五版本门禁，发布后把「候选」替换为「已发布」并补 tarball / shasum / integrity。
 
 2026-10-29 验证脚本修复：夜间检查改用 Node 24，以满足 DSH `0.2.2-alpha.2` 的 Node ≥24.9 要求；验证器通过公开的 `setExecutor` 能力区分单次与批量执行接口，并校验结果数量及调用 ID。失败不重试。该修复尚未发布到 npm，验证结果与边界见 [本次记录](docs/verification-dsh-2026-10-29.md)。
 
-未来的 `0.2.x` 版本虽落在声明范围内，仍需实际验证。[夜间兼容检查](https://github.com/MaxHou-infinity/dsh-scout/actions/workflows/compatibility-nightly.yml)每天解析 npm 的 `latest`、`next`、`alpha` 到精确版本，再运行测试和隔离 profile 检查。徽章显示该工作流最近一次运行结果；以上表格记录已完成的精确版本验证。
+未来的 `0.3.x` 版本虽落在声明范围内，仍需实际验证。[夜间兼容检查](https://github.com/MaxHou-infinity/dsh-scout/actions/workflows/compatibility-nightly.yml)每天解析 npm 的 `latest`、`next`、`alpha` 到精确版本，再运行测试和隔离 profile 检查。徽章显示该工作流最近一次运行结果；以上表格记录已完成的精确版本验证。
 
-> **夜间变红不等于插件坏了**：它可能只是声明范围过期（例如 DSH 发布 `0.3.0-alpha.1`）。`check:release` 会把「超出声明范围（预期）」与「范围内但失败（回归）」分开报告——前者应当更新声明范围，或按上面的精确版本豁免处理，而不是当成回归去修。
+> **夜间变红不等于插件坏了**：它可能只是声明范围过期（例如 DSH 发布 `0.4.0-alpha.1`）。`check:release` 会把「超出声明范围（预期）」与「范围内但失败（回归）」分开报告——前者应当更新声明范围，或按上面的精确版本豁免处理，而不是当成回归去修。
 
-## 工具清单（12 个）
+## 工具清单（13 个）
 
 | 工具 | 作用 |
 |---|---|
@@ -280,22 +291,24 @@ dsh-scout release gate: PASS (4 DSH versions, >=0.1.0-rc.6 <0.3.0-0)
 | `scout_add_claim` | 添加证据受限的主张 |
 | `scout_verify_identity` | 用 E3 官方源核验法定主体 |
 | `scout_verify_claim` | 用更强证据提升主张为 verified |
-| `scout_report` | 渲染当前 Markdown 报告 |
+| `scout_audit` | **0.9.5 新增**：量化完整度（0-100 / A-D），按严重度列出每个证据问题与修复动作；在结论/导出前调用 |
+| `scout_report` | 渲染完整档案：Markdown 报告 + 结构化 `reportJson` + 完整度 + 审计 |
 | `scout_questions` | 从案例派生去重、按优先级排序的面试问题清单（上限 12 条；案例自带的精选问题保留名额） |
-| `scout_compare` | 2–5 个案例的并排对比报告（决策/主体/关键结论/风险/面试问题） |
-| `scout_export` | 持久化五文件导出（case/sources/claims/events/report）+ 完成标记 |
+| `scout_compare` | 2–5 个案例的并排对比报告（决策/完整度/覆盖度矩阵/关键结论/风险/面试问题） |
+| `scout_export` | 持久化六文件导出（case/sources/claims/events/report.md/report.json）+ 完成标记 + SHA-256 清单 |
 | `scout_import` | 从导出目录恢复案例并重算决策（容忍旧导出，报 `complete`） |
 
 ### 输出契约（0.9.1 起）
 
 变更类工具（`scout_start` / `scout_add_source` / `scout_ingest` / `scout_search` / `scout_add_claim` / `scout_verify_identity` / `scout_verify_claim` / `scout_import`，共 8 个）**不再把整份 case JSON 回吐给模型**：
 
-- `value` 是**结构化对象**：`{ ok, caseId, decision, identity, counts: { sources, claims, verified, open }, changed: { kind, ids }, nextActions, persist? }`；
-- `render` 是**整串不超过 1 KB 的紧凑摘要**：决策 + 本次增量 + 未核验阻断项 + 下一步。上限就是渲染预算本身（`MAX_RENDER_BYTES = 1024` B）：省略号自身的 UTF-8 长度先从预算里扣掉、再按码元裁切，因此**含省略号的整串也不会超过 1024 B**；
-- `persist: { persisted, targetDir, error? }` **只出现在变更类工具的 `autoPersist` 路径**（未尝试落盘时该键省略）。**落盘失败不再静默**：`persist.persisted === false` + `persist.error`，且不会产生 `case_exported` 事件。`scout_export` **不带 `persist` 键**，它用**顶层** `persisted` / `complete` / `error` 表达同一件事；
-- **全量数据仍由 `scout_report`（Markdown 报告）与 `scout_export`（文件）提供**——模型看到的是摘要，不是台账全文。
+- `value` 是**结构化对象**：`{ ok, caseId, decision, identity, counts: { sources, claims, verified, open }, completeness: { score, grade, gaps, gapText? }, changed: { kind, ids }, nextActions, persist? }`；
+- `completeness` **0.9.5 新增**：每次变更都回报当前的 0-100 分、A-D 等级与前三个缺口，模型不需要再猜“这份 case 够不够完整”；
+- `render` 是**整串不超过 1 KB 的紧凑摘要**：决策 + 完整度 + 本次增量 + 未核验阻断项 + 下一步。上限就是渲染预算本身（`MAX_RENDER_BYTES = 1024` B）：省略号自身的 UTF-8 长度先从预算里扣掉、再按码元裁切，因此**含省略号的整串也不会超过 1024 B**；
+- `persist: { persisted, targetDir, error?, manifest?, totalBytes? }` **只出现在变更类工具的 `autoPersist` 路径**（未尝试落盘时该键省略）。**落盘失败不再静默**：`persist.persisted === false` + `persist.error`，且不会产生 `case_exported` 事件。`manifest` 是每条文件的 `{ name, bytes, sha256 }`；
+- **全量数据仍由 `scout_report`（完整档案）与 `scout_export`（文件）提供**——模型看到的是摘要，不是台账全文。
 
-读类工具各有自己的形状：`scout_report` → `{ caseId, decision, report, coverage }`；`scout_questions` → `{ caseId, questions }`；`scout_compare` → `{ caseIds, report }`；`scout_export` → `{ caseId, targetDir, files, persisted, complete, error? }`，其中 `targetDir` 是**解析后的绝对路径**。`scout_import` 复用变更类信封，并额外带 `sourceDir`（恢复来源目录）与 `complete`（导出是否完整）。
+读类工具各有自己的形状：`scout_report` → `{ caseId, decision, report, completeness, audit, reportJson, coverage }`；`scout_audit` → `{ caseId, score, grade, counts, issues, fixes, completeness }`；`scout_questions` → `{ caseId, questions }`；`scout_compare` → `{ caseIds, report }`；`scout_export` → `{ caseId, targetDir, files, persisted, complete, manifest, totalBytes, error? }`，其中 `targetDir` 是**解析后的绝对路径**。`scout_import` 复用变更类信封，并额外带 `sourceDir`（恢复来源目录）与 `complete`（导出是否完整）。
 
 ### 命令与 Skill（0.9.1 新增）
 
@@ -320,7 +333,7 @@ dsh-scout release gate: PASS (4 DSH versions, >=0.1.0-rc.6 <0.3.0-0)
 - id: dsh-scout
   config:
     scoutDir: /path/to/scout-cases   # 默认导出目录；case 落在 <scoutDir>/<caseId>/（默认 'dsh-scout'）
-    autoPersist: true                # 每次变更后自动写五文件（默认 false）
+    autoPersist: true                # 每次变更后自动写六文件（默认 false）
     language: en                     # 'zh-CN'（默认）或 'en'
     authorityHostSuffixes:           # E3 权威源主机后缀白名单（默认覆盖政府/公司登记/交易所域名）
       - gov.cn
@@ -339,16 +352,17 @@ dsh-scout release gate: PASS (4 DSH versions, >=0.1.0-rc.6 <0.3.0-0)
 case.json              案例主体（含决策状态）
 sources.json           来源清单
 claims.json            结论台账
-events.jsonl           可回放事件流（case_started / source_added / claim_added /
-                       identity_verified / claim_verified / case_exported /
+events.jsonl           可回放事件流（case_started / source_added / case_updated /
+                       claim_added / identity_verified / claim_verified / case_exported /
                        case_imported / case_rehydrated）
-report.md              当前报告快照
-export.complete.json   0.9.1 起：完成标记（先写 complete:false，五文件落盘后改写 complete:true）
+report.md              完整档案的 Markdown 快照（0.9.5 起含完整度/决策依据/证据质量/未知项/行动/审计）
+report.json            同一份档案的机器可读副本（0.9.5 新增；决策、完整度、审计、来源、台账、时间线）
+export.complete.json   0.9.1 起：完成标记（先写 complete:false，六文件落盘后改写 complete:true）
 ```
 
 - 导出顺序是「**先记 `case_exported` 事件、后写文件**」，所以磁盘上的 `events.jsonl` 包含本次导出；「导出 → 导入 → 再导出」的事件序列稳定；
-- 完成标记 `export.complete.json` 的内容形如 `{ schemaVersion, caseId, complete, files, eventCount }`：**写入前先置 `complete: false`**，五个数据文件全部落盘后再改写为 `complete: true`——所以**陈旧标记不会为半份导出宣称完整**（覆盖写场景下，上一次成功导出的标记会在新文件写入前先被降级）。`scout_import` 读的是标记里的 **`complete` 字段**，而不是「标记文件是否存在」；**`eventCount` 只有在 `complete: true` 时才与磁盘上 `events.jsonl` 的行数一致**（导出中断时它记录的是那次失败尝试期望的事件数），读取方请以 `complete` 为准、不要只比较 `eventCount`；标记里的 `files` 与 `scout_export` 返回值里的 `files` **同名不同义**——标记只列**五个数据文件**，`scout_export` 返回的是这次调用写出的**六个名字**（五个数据文件 + 标记自身），两者都正确；
-- `scout_import` 能导入**没有完成标记**的旧导出；标记缺失或 `complete: false` 时，只要**五个数据文件都已落盘**，导入仍会进行，但返回值报 `complete: false`，由调用方决定是否信任这份快照（五个数据文件缺任何一个、例如在写 `claims.json` 时中断的全新导出，仍是硬失败）；
+- 完成标记 `export.complete.json` 的内容形如 `{ schemaVersion, caseId, complete, files, eventCount }`：**写入前先置 `complete: false`**，六个数据文件全部落盘后再改写为 `complete: true`——所以**陈旧标记不会为半份导出宣称完整**（覆盖写场景下，上一次成功导出的标记会在新文件写入前先被降级）。`scout_import` 读的是标记里的 **`complete` 字段**，而不是「标记文件是否存在」；**`eventCount` 只有在 `complete: true` 时才与磁盘上 `events.jsonl` 的行数一致**（导出中断时它记录的是那次失败尝试期望的事件数），读取方请以 `complete` 为准、不要只比较 `eventCount`；标记里的 `files` 与 `scout_export` 返回值里的 `files` **同名不同义**——标记只列**六个数据文件**，`scout_export` 返回的是这次调用写出的**七个名字**（六个数据文件 + 标记自身），两者都正确；`scout_export` 还返回 `manifest: [{ name, bytes, sha256 }]` 与 `totalBytes`，可在离开插件后独立校验导出完整性；
+- `scout_import` 能导入**没有完成标记**的旧导出；标记缺失或 `complete: false` 时，只要**六个数据文件都已落盘**，导入仍会进行，但返回值报 `complete: false`，由调用方决定是否信任这份快照（六个数据文件缺任何一个、例如在写 `claims.json` 时中断的全新导出，仍是硬失败）；
 - **会话恢复是否自动回填，取决于导出是否完整**：缓存未命中时，**只有完整导出**（完成标记 `complete: true`）才会被惰性回填，并追加 `case_rehydrated` 事件，让"凭空出现"的 case 状态仍然可审计；**0.9.0 的旧导出没有完成标记，不会被自动回填**，需要用 `scout_import` 显式恢复。对齐本身只在 `decide` 路径生效——重算决策的工具调用（`scout_add_claim` / `scout_ingest` / `scout_search` / `scout_verify_identity` / `scout_verify_claim` / `scout_import`）与缓存未命中时的惰性回填会经过它；回填由**第一个访问该 case 的工具调用**触发（`requireCase`），所以冷启动后即使只调 `scout_report` 也可能带上一次对齐，而只创建案例的 `scout_start` 不经过。对齐结果随第一次 `decide` 落到内存 case 与之后的导出；**直接读磁盘 `case.json`、从不经过插件的第三方工具看不到对齐**。
 
 ## 何时不要用（设计边界）
@@ -360,22 +374,22 @@ export.complete.json   0.9.1 起：完成标记（先写 complete:false，五文
 - 主体核验依赖 E3 官方源，若 gsxt 等无法访问，报告会如实标记"待核验"；
 - **0.9.1 与 0.9.2 明确不做**：client 面板、自造 session event、`ctx.storageDomain` 持久化重写、评分 / 排名。理由与边界见 [CHANGELOG](CHANGELOG.md)；其中「自造 session event 会让插件自己写的会话无法重建」是硬约束，见[产品契约 §5.1](docs/dsh-scout-product-contract.md)。
 
-完整 MVP 边界与验收标准见[产品契约](docs/dsh-scout-product-contract.md)；首个示例案例见 [Snapmaker HR Head](docs/fixtures/dsh-scout/snapmaker-hr-head.json)。
+完整 MVP 边界与验收标准见[产品契约](docs/dsh-scout-product-contract.md)；0.9.5 的修复 / 优化 / 新增与验收口径见[0.9.5 方向设计](docs/dsh-scout-0.9.5-direction.md)；首个示例案例见 [Snapmaker HR Head](docs/fixtures/dsh-scout/snapmaker-hr-head.json)。
 
 ## 开发与测试
 
 ```sh
 pnpm install
 pnpm test                 # 构建 + 单元测试（决策默认值/证据约束/主体核验/会话隔离/报告渲染/导出导入往返/自动持久化/面试问题/采集→主张流转/多语言/分发包契约）
-pnpm run check:release    # 四个精确 DSH 版本的 profile 门禁 + 打包内容检查
+pnpm run check:release    # 五个精确 DSH 版本的 profile 门禁 + 打包内容检查
 ```
 
-`test:profile` 会在隔离 profile 里跑一条**六步真实宿主场景链**：创建（`scout_start` + `scout_add_source` + `scout_add_claim`）→ 导出（绝对 `targetDir`、6 个文件、完成标记 `complete: true`）→ 冷重启（同一 `DSH_HOME`/profile 的第二个进程）→ 惰性回填（不 `scout_import`，断言决策不变并落 `case_rehydrated`）→ 跨语言导入（`en` profile 导入 zh 导出，报告与 `report.md` 的 CJK = 0）→ 卸载（无 registry 残留），另有三条负向对照：`output.schema` 敏感性、标记缺失、标记 `complete:false`。全量约 16 秒，可用 `DSH_SCOUT_SMOKE_SKIP_CROSS_LANGUAGE` / `DSH_SCOUT_SMOKE_SKIP_REHYDRATION_CONTROL` / `DSH_SCOUT_SMOKE_SKIP_NEGATIVE_CONTROL` 跳过，跳过的项会在 PASS 行如实报为覆盖降级。**仍未覆盖**（脚本注释里逐条写明）：真实 LLM / agent loop 与 approval 策略、相对路径（`agent` 未设置时 `cwd` 为 `undefined`，门禁只用绝对路径）、`autoPersist` 自动落盘、真实进程中断（撕裂导出靠改写标记复现）、其余 6 个工具只断言注册。`check:release` 随后用四个精确 DSH 版本复跑同一条门禁（并把「超出声明范围（预期）」与「范围内失败（回归）」分开报），最后检查打包内容。
+`test:profile` 会在隔离 profile 里跑一条**六步真实宿主场景链**：创建（`scout_start` + `scout_add_source` + `scout_add_claim`）→ 导出（绝对 `targetDir`、7 个名字、完成标记 `complete: true`）→ 冷重启（同一 `DSH_HOME`/profile 的第二个进程）→ 惰性回填（不 `scout_import`，断言决策不变并落 `case_rehydrated`）→ 跨语言导入（`en` profile 导入 zh 导出，报告与 `report.md` 的 CJK = 0）→ 卸载（无 registry 残留），另有三条负向对照：`output.schema` 敏感性、标记缺失、标记 `complete:false`。全量约 16 秒，可用 `DSH_SCOUT_SMOKE_SKIP_CROSS_LANGUAGE` / `DSH_SCOUT_SMOKE_SKIP_REHYDRATION_CONTROL` / `DSH_SCOUT_SMOKE_SKIP_NEGATIVE_CONTROL` 跳过，跳过的项会在 PASS 行如实报为覆盖降级。**仍未覆盖**（脚本注释里逐条写明）：真实 LLM / agent loop 与 approval 策略、相对路径（`agent` 未设置时 `cwd` 为 `undefined`，门禁只用绝对路径）、`autoPersist` 自动落盘、真实进程中断（撕裂导出靠改写标记复现）、其余 7 个工具只断言注册。`check:release` 随后用五个精确 DSH 版本复跑同一条门禁（并把「超出声明范围（预期）」与「范围内失败（回归）」分开报），最后检查打包内容。
 
 ## 路线图
 
 - ✅ v0.1：证据纪律、三态决策、结构化报告、会话隔离
-- ✅ v0.2：五文件持久化导出 + 事件流 + 导入恢复
+- ✅ v0.2：六文件持久化导出 + 事件流 + 导入恢复
 - ✅ v0.3：可配置存储（`scoutDir` / `autoPersist`）+ 面试问题生成（`scout_questions`）
 - ✅ v0.4：信息采集登记（`scout_ingest`：批量登记搜索结果/抓取页面，自动推断来源类型与证据等级）
 - ✅ v0.5：公司/岗位对比（`scout_compare`：多案例并排对比报告，合并面试问题）
