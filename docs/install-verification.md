@@ -3,6 +3,8 @@
 状态：0.9.3 新增（评审 §5.6）。
 用途：每次**发版前手工跑一次**，覆盖自动化门禁结构上覆盖不到的那条 lane——桌面 App 的 `desktop` profile 由 Electron 应用独占，CLI 无法管理它。
 
+> **0.9.5 发布状态（2026-12-14）**：GitHub Release `v0.9.5` 已创建并附 tarball；npm 0.9.5 因 registry `E404` 未发布。在 npm 凭证恢复前，本 checklist 的 npm 安装步骤请改用 `dsh-scout@0.9.4`，或用 GitHub Release 附件走本地 tarball 路径验证 0.9.5。
+
 两条 lane 的分工：
 
 | Lane | 入口 | 载体 | 触发时机 |
