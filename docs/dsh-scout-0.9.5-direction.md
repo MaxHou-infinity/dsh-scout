@@ -185,7 +185,8 @@ render 增加一行 `complete: N/100 (G) · 第一个缺口`，仍受 1024 B 整
 - [x] 中英文 i18n 全量补齐；正文无内部枚举。
 - [x] 单元 165 项、验收 17 项、真实宿主 0.3 六步链 PASS。
 - [x] README / README.en / CHANGELOG / 产品契约 / 安装 checklist 更新。
-- [ ] 打 tag `v0.9.5`，跑 release workflow，回填 npm / tarball / shasum / integrity 事实。
+- [x] 打 tag `v0.9.5`，跑 release workflow；五版本门禁通过，GitHub Release 与 tarball 已创建。
+- [ ] npm 0.9.5 发布被 registry `E404` 阻塞（token 权限/过期）；凭证恢复后重新发布并回填 npm / shasum / integrity 事实。
 
 ## 11. 风险与边界
 

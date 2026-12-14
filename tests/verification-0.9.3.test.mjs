@@ -485,10 +485,11 @@ test('V5 · every live version reference in both READMEs is the released version
     for (const kind of ['tarball', 'git ref', 'status banner', 'release tag claim', 'install pin']) {
       assert.ok(kinds.has(kind), `${file}: no "${kind}" reference found; the install docs lost a pinned form`)
     }
-    // Non-vacuity with a measured shape: the 0.9.3 install chapter carries eight
+    // Non-vacuity with a measured shape: the 0.9.5 install chapter carries nine
     // exact live references (four install pins, two tarball names, one git ref,
-    // one status banner, one tag claim) and one intentional placeholder.
-    assert.equal(references.length, 8, `${file}: expected eight exact live references`)
+    // one status banner, one tag claim, plus the npm-blocker note) and one
+    // intentional placeholder.
+    assert.equal(references.length, 9, `${file}: expected nine exact live references`)
     all.push(...references)
 
     // The one live-position specifier that is not an exact version must be the

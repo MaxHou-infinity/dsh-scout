@@ -115,6 +115,8 @@ The generated report contains:
 
 ## Install
 
+> **0.9.5 release status (2026-12-14)**: the GitHub Release [`v0.9.5`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.5) has been created with `dsh-scout-0.9.5.tgz` (220,641 B); **npm 0.9.5 is not published yet** — the release workflow's five-version gate and pack passed, but `npm publish` was rejected by the registry with `E404` (token permission/expiry). Until the credential is renewed, **use `dsh-scout@0.9.4` in the npm commands below**; CLI users who want 0.9.5 can use "Path 2: local tarball" with the GitHub Release asset. The code and package content are frozen; republishing after the credential is fixed needs no code change.
+
 First decide where you run it — the two entry points install differently, and they must not be mixed:
 
 | Where you run | Target profile | How to install |
