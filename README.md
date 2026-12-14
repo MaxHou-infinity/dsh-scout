@@ -115,6 +115,8 @@ scout_export / scout_import  落盘持久化（六文件 + 完成标记 + SHA-25
 
 ## 安装
 
+> **0.9.5 发布状态（2026-12-14）**：GitHub Release [`v0.9.5`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.5) 已创建并附 `dsh-scout-0.9.5.tgz`（220,641 B）；**npm 0.9.5 尚未发布**——release workflow 的五版本门禁与打包均通过，但 `npm publish` 被 registry `E404` 拒绝（token 权限/过期）。因此下面的 **npm 安装命令在凭证恢复前请把版本换成 `dsh-scout@0.9.4`**；CLI 用户要试用 0.9.5 时，用「路径 2：本地 tarball」指向 GitHub Release 附件即可。代码与包内容已冻结，凭证恢复后重新发布不需要改代码。
+
 先确认你在哪运行——两条入口的安装方式完全不同，**不要混用**：
 
 | 你在哪运行 | 目标 profile | 安装方式 |

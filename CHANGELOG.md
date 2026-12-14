@@ -6,7 +6,7 @@
 
 ## [0.9.5] - 2026-12-14
 
-**待发布**（2026-12-14 开发完成，等待发布 workflow 回填 npm 事实）。0.9.5 的主题是「**兼容最新 DSH + 把工具输出升级为可审计的完整档案**」：0.9.4 在桌面 App 当前的 DSH `0.3.0-rc.1` 上会被插件管理器的 `engines.dsh` 门禁直接拒绝；本版把范围扩到 `>=0.1.0-rc.6 <0.4.0-0` 并在 0.3 的 root tool registry 上实跑通过。报告不再只是“读得下去”，而是对**完整度**负责：新增 0-100 分 / A-D 等级、决策依据与反证路径、证据质量、未知项、排序行动清单、证据审计，以及机器可读的 `report.json` 与 SHA-256 导出清单。
+**待发布 npm**（2026-12-14）：开发、测试与 GitHub Release 均已完成；npm 发布被 registry 权限错误阻塞（`E404` on `PUT https://registry.npmjs.org/dsh-scout`，release workflow run `49198359833` 的五版本门禁通过、`Publish to npm` 失败）。GitHub Release `v0.9.5` 已创建并附 `dsh-scout-0.9.5.tgz`（220,641 B）。0.9.5 的主题是「**兼容最新 DSH + 把工具输出升级为可审计的完整档案**」：0.9.4 在桌面 App 当前的 DSH `0.3.0-rc.1` 上会被插件管理器的 `engines.dsh` 门禁直接拒绝；本版把范围扩到 `>=0.1.0-rc.6 <0.4.0-0` 并在 0.3 的 root tool registry 上实跑通过。报告不再只是“读得下去”，而是对**完整度**负责：新增 0-100 分 / A-D 等级、决策依据与反证路径、证据质量、未知项、排序行动清单、证据审计，以及机器可读的 `report.json` 与 SHA-256 导出清单。
 
 ### Added
 
@@ -30,6 +30,12 @@
 - **0.9.4 在 DSH 0.3.0-rc.1 上无法安装**：插件管理器以 `engines.dsh` 判定不兼容并回滚安装（实测 `installation rejected ... requirements {"engines.dsh":">=0.1.0-rc.6 <0.3.0-0"}`）。0.9.5 扩大范围并在该版本上跑通 install → mount → real tool calls → export → cold restart → uninstall。
 - **报告不再“看起来完整”**：此前报告没有完整度、证据质量、未知项与反证路径，读者无法判断哪些结论只是骨架；现在完整度分数与缺口直接进入正文，且每次 mutation 都回报。
 - **导出无法自证完整性**：新增每文件 SHA-256 与总字节数，配合完成标记形成可外部校验的清单。
+
+### Known boundaries
+
+- **npm 0.9.5 尚未发布**：release workflow 的五版本门禁与 `pnpm pack` 均通过，但 `npm publish` 以 `E404` 失败（registry 拒绝 `PUT /dsh-scout`，通常是 token 过期或缺少该包的发布权限）。GitHub Release `v0.9.5` 与 tarball 已创建；npm 用户暂时继续安装 0.9.4，或在 CLI profile 里用 `file:` 指向 release 附件。
+- **0.3 root registry 的验证面**：真实宿主门禁覆盖安装、13 个工具挂载、真实工具调用、导出、冷重启、惰性回填、跨语言导入与卸载；仍未覆盖真实 LLM / agent loop / approval 策略。
+- **完整度不是事实真伪**：分数衡量证据面是否覆盖，不替代人工复核；`corroborated` 仍是 E2 档，签约/开票前仍需官方登记页。
 
 ## [0.9.4] - 2026-11-07
 
