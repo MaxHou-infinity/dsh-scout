@@ -13,8 +13,6 @@ jobs:
     name: verify + publish
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -27,6 +25,9 @@ jobs:
       - name: Install pnpm
         run: npm install --global pnpm@11.21.0
 
+      - name: Ensure npm supports trusted publishing
+        run: npm install --global npm@11.21.3
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -36,19 +37,8 @@ jobs:
       - name: Pack the tarball
         run: pnpm pack
 
-      - name: Require npm publish credential
-        run: |
-          if [ -z "$NPM_TOKEN" ]; then
-            echo '::error::NPM_TOKEN is required before creating a release'
-            exit 1
-          fi
-
-      - name: Publish to npm
-        run: |
-          printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' >> .npmrc
-          npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm (trusted publishing)
+        run: npm publish --provenance --access public
 
       - name: Create GitHub Release with tarball
         uses: softprops/action-gh-release@v2

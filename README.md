@@ -115,7 +115,7 @@ scout_export / scout_import  落盘持久化（六文件 + 完成标记 + SHA-25
 
 ## 安装
 
-> **0.9.6 发布状态（2026-12-15，已发布）**：npm [0.9.6 包](https://www.npmjs.com/package/dsh-scout/v/0.9.6) 已上线（`dist-tags.latest` = `0.9.6`，28 个文件，226,266 B，shasum `f8effc9a9aeb2f14997c9c6f34e99ec04d6a74d8`，integrity `sha512-aeSroMYNdpixC062zOwZvbpYwT7OMi8FKdQ41x5pkLaTfO+ppnyHKcodh7ecPg3eD7D7osNoHUx95snz7IgWYQ==`）；本版通过浏览器 OTP 认证的本地 `npm publish` 补发，**不带 Sigstore provenance**。GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附同字节的 `dsh-scout-0.9.6.tgz`（SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）。发布 workflow run `49324218426` 的六版本门禁与 `pnpm pack` 已通过；自动 `npm publish` 被 2FA 的 `EOTP` 拦截，因此最终走本手续，安装命令现在可直接使用。下一版前应配置 npm trusted publishing。
+> **0.9.6 发布状态（2026-12-15，已发布）**：npm [0.9.6 包](https://www.npmjs.com/package/dsh-scout/v/0.9.6) 已上线（`dist-tags.latest` = `0.9.6`，28 个文件，226,266 B，shasum `f8effc9a9aeb2f14997c9c6f34e99ec04d6a74d8`，integrity `sha512-aeSroMYNdpixC062zOwZvbpYwT7OMi8FKdQ41x5pkLaTfO+ppnyHKcodh7ecPg3eD7D7osNoHUx95snz7IgWYQ==`）；本版通过浏览器 OTP 认证的本地 `npm publish` 补发，**不带 Sigstore provenance**。GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附同字节的 `dsh-scout-0.9.6.tgz`（SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）。发布 workflow run `49324218426` 的六版本门禁与 `pnpm pack` 已通过；自动 `npm publish` 被 2FA 的 `EOTP` 拦截，因此最终走本手续，安装命令现在可直接使用。npm Trusted Publisher 已为 `release.yml` 配置，workflow 已切换 OIDC（下一次发版首次实测）。
 
 先确认你在哪运行——两条入口的安装方式完全不同，**不要混用**：
 

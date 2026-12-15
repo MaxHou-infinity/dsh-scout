@@ -39,8 +39,8 @@
 - **完整性只证明字节未被替换**：重算 SHA-256 只能确认数据文件与完成标记一致；若有人同时重写数据文件与标记，仍可重新生成一致哈希。它不替代来源质量判断或人工复核。
 - **`0.3.0-rc.2` 是精确版本认证**：`<0.4.0-0` 的声明范围不等于未来 0.3.x 自动通过；新版本仍需夜间 channel 检查与实测。
 - **`engines.node` 没有跟随 DSH 0.3 的 Node 下界收窄**：它仍是本插件自身的最低版本 `>=22.19.0`；DSH 0.3 对 Node 24.22.3 / 26.13.1 的要求由宿主安装承担。
-- **补发没有 Sigstore provenance**：workflow 的自动 `npm publish --provenance` 被账号 2FA 的 `EOTP` 拦截；本次 0.9.6 通过浏览器 OTP 认证的本地 `npm publish` 发布，npm registry 的 `dist.attestations` 为空。后续若要保持 provenance，需在 npm 设置中配置 trusted publisher（GitHub Actions）并让 workflow 使用 OIDC。
-- **npm 自动化发布仍需修**：刷新后的 `NPM_TOKEN` 已写入仓库 Secret，但仍受账号 2FA 的 `EOTP` 限制；下一版发布前应切换 npm trusted publishing 或使用交互式 OTP 补发。
+- **补发没有 Sigstore provenance**：workflow 的自动 `npm publish --provenance` 被账号 2FA 的 `EOTP` 拦截；本次 0.9.6 通过浏览器 OTP 认证的本地 `npm publish` 发布，npm registry 的 `dist.attestations` 为空。发布后已配置 npm Trusted Publisher（GitHub Actions，repo `MaxHou-infinity/dsh-scout`，workflow `release.yml`，publish 权限），并把该 workflow 切换到 OIDC；下一版将首次实测这一路径。
+- **OIDC 发布路径待下一版实测**：刷新后的 `NPM_TOKEN` 不再被 release workflow 读取；未来自动发布依赖 npm Trusted Publishing 配置。0.9.6 本身已经上线，未用 OIDC 重发；若下一次 workflow 失败，仍是配置/版本兼容问题而不是包内容问题。
 
 ## [0.9.5] - 2026-12-14
 
