@@ -1,6 +1,6 @@
 # dsh-scout 0.9.6 方向设计：最新宿主认证与可复现的导出
 
-状态：已实现并合并；GitHub Release 已交付，npm 待凭证恢复
+状态：已实现、合并并发布（npm 0.9.6 已上线）
 基线：`main@9bc025f`（0.9.5 的发布事实与阻塞记录之后）
 目标版本：0.9.6
 日期：2026-12-14
@@ -134,7 +134,7 @@
 - 单测 167/167、验收 17/17、`pnpm pack --dry-run` PASS；真实宿主 `0.3.0-rc.2` 与旧版 `0.1.0-rc.6`（Node 24.22.3 + npm 11.21.3）均 PASS。
 - PR #2 的 CI run `49321581077`（head `b9d5e2a`）与合并后 main CI run `49324135887`（merge commit `91478f6`）均 success：`dsh-scout release gate: PASS (6 DSH versions, >=0.1.0-rc.6 <0.4.0-0)`。
 - 合并提交 `91478f6`；annotated tag `v0.9.6` 指向该提交；GitHub Release `v0.9.6` 已创建，附件 `dsh-scout-0.9.6.tgz`（226,266 B，SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）。
-- release workflow `49324218426` 的六版本门禁与 `pnpm pack` 通过，`Publish to npm` 在 provenance 上传后以 `E404` 失败（token 权限/过期）。npm latest 仍为 `0.9.4`；本版候选列保留，修复凭证或切换 trusted publishing 后可补发。
+- release workflow `49324218426` 的六版本门禁与 `pnpm pack` 通过；attempt 1 的 `Publish to npm` 以 `E404`（旧 token）失败，换新 token 后的 attempt 2 以 `EOTP`（账号 2FA）失败。随后以浏览器 OTP 认证的本地 `npm publish` 补发成功：`dsh-scout@0.9.6` 于 `2026-12-15T00:45:41Z` 上线，`dist-tags.latest` = `0.9.6`，28 个文件，tarball 226,266 B，shasum `f8effc9a9aeb2f14997c9c6f34e99ec04d6a74d8`，integrity `sha512-aeSroMYNdpixC062zOwZvbpYwT7OMi8FKdQ41x5pkLaTfO+ppnyHKcodh7ecPg3eD7D7osNoHUx95snz7IgWYQ==`。本次补发不带 Sigstore provenance；下一版前需配置 npm trusted publishing 以恢复全自动发布。
 
 ## 7. 风险与边界
 

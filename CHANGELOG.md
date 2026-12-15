@@ -6,7 +6,7 @@
 
 ## [0.9.6] - 2026-12-14
 
-**待发布 npm**（2026-12-14）：开发、测试、合并与 GitHub Release 均已完成；npm 发布仍被 registry 权限错误阻塞（`E404` on `PUT https://registry.npmjs.org/dsh-scout`，release workflow run `49324218426` 的六版本门禁与 `pnpm pack` 通过、`Publish to npm` 失败）。GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附 `dsh-scout-0.9.6.tgz`（226,266 B，SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）。npm 上最新可用仍是 `0.9.4`。0.9.6 是 0.9.5 的收口版本：它把最新宿主 **DSH `0.3.0-rc.2`** 纳入真实宿主认证与精确版本矩阵，关闭 0.9.2 遗留的 **G1**（同一案例冷启动后理由措辞改变），并把 0.9.5 的 **SHA-256 清单写进导出完成标记**——导出目录离开工具返回值后仍可独立校验。不新增工具、不改决策规则、不开启 client 面板或 `storageDomain` 重写。
+**已发布**（2026-12-15）：npm `dsh-scout@0.9.6`（`dist-tags.latest` = `0.9.6`），tarball `https://registry.npmjs.org/dsh-scout/-/dsh-scout-0.9.6.tgz`（**28 个文件**，unpacked 806.6 kB，asset 226,266 B），shasum `f8effc9a9aeb2f14997c9c6f34e99ec04d6a74d8`，integrity `sha512-aeSroMYNdpixC062zOwZvbpYwT7OMi8FKdQ41x5pkLaTfO+ppnyHKcodh7ecPg3eD7D7osNoHUx95snz7IgWYQ==`，**不带 Sigstore provenance**（本次由浏览器 OTP 认证后的本地 `npm publish` 补发，npm registry 无 attestations）。GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附同字节的 `dsh-scout-0.9.6.tgz`（SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）；git tag `v0.9.6` 指向 merge commit `91478f6`。发布 workflow run `49324218426`（attempt 2）的六版本门禁与 `pnpm pack` 通过，但自动 `npm publish` 被 EOTP（2FA）拦截。0.9.6 是 0.9.5 的收口版本：它把最新宿主 **DSH `0.3.0-rc.2`** 纳入真实宿主认证与精确版本矩阵，关闭 0.9.2 遗留的 **G1**（同一案例冷启动后理由措辞改变），并把 0.9.5 的 **SHA-256 清单写进导出完成标记**——导出目录离开工具返回值后仍可独立校验。不新增工具、不改决策规则、不开启 client 面板或 `storageDomain` 重写。
 
 ### Added
 
@@ -32,14 +32,15 @@
 - `npm test`：167/167；`npm run test:acceptance`：17/17；`pnpm pack --dry-run`：PASS。
 - PR CI run `49321581077`（head `b9d5e2a`）与合并后 main CI run `49324135887`（merge commit `91478f6`）均 success：`dsh-scout release gate: PASS (6 DSH versions, >=0.1.0-rc.6 <0.4.0-0)`。
 - 本地 `DSH_VERSION=0.3.0-rc.2 npm run test:profile` PASS；`DSH_VERSION=0.1.0-rc.6`（Node 24.22.3 + npm 11.21.3）PASS。
-- release workflow run `49324218426` 的 `Run the release gate` 与 `Pack the tarball` success；`Publish to npm` 在 provenance 上传后以 `E404` 失败，`Create GitHub Release with tarball` 步骤 skipped（GitHub Release 由本地已校验 tarball 另行创建）。
+- release workflow run `49324218426`：attempt 1 的 `Publish to npm` 以 `E404` 失败（旧 token）；更换 token 后的 attempt 2 六版本门禁与 `pnpm pack` 通过，但 `Publish to npm` 以 `EOTP` 失败（账号开启 2FA）。最终以浏览器 OTP 认证的本地 `npm publish` 补发成功，npm registry 的 `0.9.6` 元数据于 `2026-12-15T00:45:41Z` 出现；`Create GitHub Release with tarball` 步骤 skipped（GitHub Release 由本地同字节 tarball 另行创建）。
 
 ### Known boundaries
 
 - **完整性只证明字节未被替换**：重算 SHA-256 只能确认数据文件与完成标记一致；若有人同时重写数据文件与标记，仍可重新生成一致哈希。它不替代来源质量判断或人工复核。
 - **`0.3.0-rc.2` 是精确版本认证**：`<0.4.0-0` 的声明范围不等于未来 0.3.x 自动通过；新版本仍需夜间 channel 检查与实测。
 - **`engines.node` 没有跟随 DSH 0.3 的 Node 下界收窄**：它仍是本插件自身的最低版本 `>=22.19.0`；DSH 0.3 对 Node 24.22.3 / 26.13.1 的要求由宿主安装承担。
-- **npm 0.9.6 仍未发布**：0.9.5 与 0.9.6 的 npm 发布均被 registry `E404`（token 权限/过期）阻塞。GitHub Release `v0.9.6` 与 `dsh-scout-0.9.6.tgz` 已创建并校验（SHA-256 同上）；npm 用户暂时继续安装 `0.9.4`，或在 CLI profile 里用 `file:` 指向 release 附件。后续需轮换 NPM_TOKEN 或切换 npm trusted publishing。
+- **补发没有 Sigstore provenance**：workflow 的自动 `npm publish --provenance` 被账号 2FA 的 `EOTP` 拦截；本次 0.9.6 通过浏览器 OTP 认证的本地 `npm publish` 发布，npm registry 的 `dist.attestations` 为空。后续若要保持 provenance，需在 npm 设置中配置 trusted publisher（GitHub Actions）并让 workflow 使用 OIDC。
+- **npm 自动化发布仍需修**：刷新后的 `NPM_TOKEN` 已写入仓库 Secret，但仍受账号 2FA 的 `EOTP` 限制；下一版发布前应切换 npm trusted publishing 或使用交互式 OTP 补发。
 
 ## [0.9.5] - 2026-12-14
 

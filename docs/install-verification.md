@@ -3,7 +3,7 @@
 状态：0.9.3 新增（评审 §5.6）。
 用途：每次**发版前手工跑一次**，覆盖自动化门禁结构上覆盖不到的那条 lane——桌面 App 的 `desktop` profile 由 Electron 应用独占，CLI 无法管理它。
 
-> **0.9.6 发布状态（2026-12-14，npm 待发布）**：GitHub Release `v0.9.6` 已创建并附 `dsh-scout-0.9.6.tgz`（226,266 B）；npm 0.9.6 因 registry `E404` 尚未发布（release workflow 六版本门禁通过）。npm 安装步骤当前请改用 `dsh-scout@0.9.4`，或用 GitHub Release 附件走本地 tarball 路径验证 0.9.6。
+> **0.9.6 发布状态（2026-12-15，已发布）**：npm `dsh-scout@0.9.6`（`dist-tags.latest` = `0.9.6`）已上线，GitHub Release `v0.9.6` 附件 `dsh-scout-0.9.6.tgz`（226,266 B）与 npm tarball 同字节；安装步骤可直接使用。自动发布被 2FA `EOTP` 拦截后以浏览器 OTP 认证的本地 `npm publish` 补发，无 Sigstore provenance。
 
 两条 lane 的分工：
 

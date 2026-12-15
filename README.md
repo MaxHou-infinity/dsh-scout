@@ -11,7 +11,7 @@
 
 一句话说清楚：**它让 AI 帮你回答——"这家公司和这个岗位，值得进入下一轮吗？面试中还有哪些事项必须核验？"** 并且，每一个结论都挂靠真实的来源，绝不把"公司自述"或"融资新闻"当成已经核实的事实。
 
-> **0.9.6（当前版本，候选）**：在最新 **DSH 0.3.0-rc.2** 上重新跑通真实宿主链并加入六版本矩阵；关闭 0.9.2 遗留的 **G1**——决策理由与 `decisionReasonCode` 从 `scout_start` 起就是规范值，冷启动回填与同语言导入不再改写；把 **SHA-256 清单写进导出完成标记** `export.complete.json` 的 `integrity`，离开插件后仍能对六个数据文件逐一校验。设计见 [0.9.6 方向](docs/dsh-scout-0.9.6-direction.md)。
+> **0.9.6（当前版本，已发布）**：在最新 **DSH 0.3.0-rc.2** 上重新跑通真实宿主链并加入六版本矩阵；关闭 0.9.2 遗留的 **G1**——决策理由与 `decisionReasonCode` 从 `scout_start` 起就是规范值，冷启动回填与同语言导入不再改写；把 **SHA-256 清单写进导出完成标记** `export.complete.json` 的 `integrity`，离开插件后仍能对六个数据文件逐一校验。设计见 [0.9.6 方向](docs/dsh-scout-0.9.6-direction.md)。
 
 ## 命名
 
@@ -115,7 +115,7 @@ scout_export / scout_import  落盘持久化（六文件 + 完成标记 + SHA-25
 
 ## 安装
 
-> **0.9.6 发布状态（2026-12-14，npm 待发布）**：GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附 `dsh-scout-0.9.6.tgz`（226,266 B，SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）；**npm 0.9.6 仍未发布**——release workflow run `49324218426` 的六版本门禁（6/6）与 `pnpm pack` 均通过，但 `npm publish` 被 registry `E404` 拒绝（token 权限/过期）。因此 npm 上最新可用仍是 `0.9.4`；CLI 用户可走下方「路径 2：本地 tarball」指向 GitHub Release 附件（或从 `v0.9.6` 源码重新 `pnpm pack`）。下一版发布前应轮换 NPM_TOKEN 或切到 npm trusted publishing。
+> **0.9.6 发布状态（2026-12-15，已发布）**：npm [0.9.6 包](https://www.npmjs.com/package/dsh-scout/v/0.9.6) 已上线（`dist-tags.latest` = `0.9.6`，28 个文件，226,266 B，shasum `f8effc9a9aeb2f14997c9c6f34e99ec04d6a74d8`，integrity `sha512-aeSroMYNdpixC062zOwZvbpYwT7OMi8FKdQ41x5pkLaTfO+ppnyHKcodh7ecPg3eD7D7osNoHUx95snz7IgWYQ==`）；本版通过浏览器 OTP 认证的本地 `npm publish` 补发，**不带 Sigstore provenance**。GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附同字节的 `dsh-scout-0.9.6.tgz`（SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）。发布 workflow run `49324218426` 的六版本门禁与 `pnpm pack` 已通过；自动 `npm publish` 被 2FA 的 `EOTP` 拦截，因此最终走本手续，安装命令现在可直接使用。下一版前应配置 npm trusted publishing。
 
 先确认你在哪运行——两条入口的安装方式完全不同，**不要混用**：
 
@@ -266,7 +266,7 @@ dsh plugin --profile <name> revoke-version <package>@<version> --dsh-version <ex
 dsh-scout release gate: PASS (6 DSH versions, >=0.1.0-rc.6 <0.4.0-0)
 ```
 
-| DSH 版本 | 角色 | 0.9.6（候选） |
+| DSH 版本 | 角色 | 0.9.6（已发布） |
 | --- | --- | --- |
 | `0.1.0-rc.6` | 兼容范围下界 | 通过 |
 | `0.1.2-rc.1` | 旧版回归 | 通过 |
@@ -275,7 +275,7 @@ dsh-scout release gate: PASS (6 DSH versions, >=0.1.0-rc.6 <0.4.0-0)
 | `0.3.0-rc.1` | 0.3 线回归（0.9.4 被拒绝的版本） | 通过 |
 | `0.3.0-rc.2` | **最新桌面 App 与 npm 运行时** | 通过 |
 
-本表此前记录过 **0.9.0**、**0.9.1**、**0.9.3** 与 **0.9.4** 的候选/已发布结果。0.9.4 发布时的范围仍是 `<0.3.0-0`，因此 0.3.0-rc.1 会在插件管理器的兼容性门禁处被拒绝；0.9.5 的范围与 peer 同步扩到 `<0.4.0-0`，并新增 DSH 0.3 的 root tool registry 回归。**0.9.4 已发布到 npm**（`dist-tags.latest` = `0.9.4`，run `42345995305`）；更早的 **0.9.2 已发布到 npm**（run `38406696598`），0.9.3 的发布 run 为 `38428072425`。本版 0.9.6 故更新为本版本（候选）：发布 workflow 在 `pnpm pack` 之前运行同一道六版本门禁，发布后把「候选」替换为「已发布」并补 tarball / shasum / integrity。
+本表此前记录过 **0.9.0**、**0.9.1**、**0.9.3** 与 **0.9.4** 的候选/已发布结果。0.9.4 发布时的范围仍是 `<0.3.0-0`，因此 0.3.0-rc.1 会在插件管理器的兼容性门禁处被拒绝；0.9.5 的范围与 peer 同步扩到 `<0.4.0-0`，并新增 DSH 0.3 的 root tool registry 回归。**0.9.4 已发布到 npm**（`dist-tags.latest` = `0.9.4`，run `42345995305`）；更早的 **0.9.2 已发布到 npm**（run `38406696598`），0.9.3 的发布 run 为 `38428072425`。本版 0.9.6 已发布到 npm（`dist-tags.latest` = `0.9.6`，run `49324218426`），故更新为本版本：六版本门禁在 PR CI run `49321581077` 与 main CI run `49324135887` 通过；workflow 自动发布被 EOTP 拦截，最终以浏览器 OTP 认证的本地 `npm publish` 补发。
 
 2026-10-29 验证脚本修复：夜间检查改用 Node 24，以满足 DSH `0.2.2-alpha.2` 的 Node ≥24.9 要求；验证器通过公开的 `setExecutor` 能力区分单次与批量执行接口，并校验结果数量及调用 ID。失败不重试。该修复尚未发布到 npm，验证结果与边界见 [本次记录](docs/verification-dsh-2026-10-29.md)。
 

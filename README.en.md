@@ -11,7 +11,7 @@
 
 In one sentence: **it helps an agent answer — "Is this company and this role worth taking to the next round, and what must I verify in the interview?"** Every conclusion is tied to a real source; company self-description and funding news are never treated as verified facts.
 
-> **0.9.6 (current, candidate)**: re-runs the real-host chain on the latest **DSH 0.3.0-rc.2** and adds it to the six-version matrix; closes the 0.9.2-era **G1** — the decision reason and `decisionReasonCode` are canonical from `scout_start`, and neither cold-start rehydration nor a same-language import rewrites them; and writes the **SHA-256 manifest into the export completion marker** at `export.complete.json` → `integrity`, so all six data files remain verifiable after the tool result is gone. See the [0.9.6 design](docs/dsh-scout-0.9.6-direction.md).
+> **0.9.6 (current, published)**: re-runs the real-host chain on the latest **DSH 0.3.0-rc.2** and adds it to the six-version matrix; closes the 0.9.2-era **G1** — the decision reason and `decisionReasonCode` are canonical from `scout_start`, and neither cold-start rehydration nor a same-language import rewrites them; and writes the **SHA-256 manifest into the export completion marker** at `export.complete.json` → `integrity`, so all six data files remain verifiable after the tool result is gone. See the [0.9.6 design](docs/dsh-scout-0.9.6-direction.md).
 
 ## Naming
 
@@ -115,7 +115,7 @@ The generated report contains:
 
 ## Install
 
-> **0.9.6 release status (2026-12-14, npm unpublished)**: the GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) has been created with `dsh-scout-0.9.6.tgz` (226,266 B, SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`); **npm 0.9.6 is still not published** — release workflow run `49324218426` passed its six-version gate (6/6) and `pnpm pack`, but `npm publish` was rejected with `E404` (token permission/expiry). The newest version on npm is still `0.9.4`; CLI users can use "Path 2: local tarball" with the GitHub Release asset (or repack from the `v0.9.6` source). Rotate NPM_TOKEN or move to npm trusted publishing before the next release.
+> **0.9.6 release status (2026-12-15, published)**: the npm [0.9.6 package](https://www.npmjs.com/package/dsh-scout/v/0.9.6) is live (`dist-tags.latest` = `0.9.6`, 28 files, 226,266 B, shasum `f8effc9a9aeb2f14997c9c6f34e99ec04d6a74d8`, integrity `sha512-aeSroMYNdpixC062zOwZvbpYwT7OMi8FKdQ41x5pkLaTfO+ppnyHKcodh7ecPg3eD7D7osNoHUx95snz7IgWYQ==`); this release was backfilled with a local `npm publish` authenticated by browser OTP and has **no Sigstore provenance**. The GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) has been created with the byte-identical `dsh-scout-0.9.6.tgz` (SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`). Release workflow run `49324218426` passed its six-version gate and `pnpm pack`; its automated `npm publish` was stopped by 2FA `EOTP`, hence the final local OTP path. The install commands below now work directly. Configure npm trusted publishing before the next release.
 
 First decide where you run it — the two entry points install differently, and they must not be mixed:
 
@@ -266,7 +266,7 @@ A hand-written grant is bound by the same four boundaries above (exact versions 
 dsh-scout release gate: PASS (6 DSH versions, >=0.1.0-rc.6 <0.4.0-0)
 ```
 
-| DSH version | Role | 0.9.6 (candidate) |
+| DSH version | Role | 0.9.6 (released) |
 | --- | --- | --- |
 | `0.1.0-rc.6` | lower bound | Pass |
 | `0.1.2-rc.1` | old-version regression | Pass |
@@ -275,7 +275,7 @@ dsh-scout release gate: PASS (6 DSH versions, >=0.1.0-rc.6 <0.4.0-0)
 | `0.3.0-rc.1` | 0.3-line regression (the version that rejected 0.9.4) | Pass |
 | `0.3.0-rc.2` | **latest desktop-app and npm runtime** | Pass |
 
-This table previously recorded the **0.9.0**, **0.9.1**, **0.9.3**, and **0.9.4** candidate/released results. 0.9.4 shipped with the `<0.3.0-0` ceiling, so plugin-manager compatibility rejects it on 0.3.0-rc.1; 0.9.5 widens both `engines.dsh` and the tool peer to `<0.4.0-0` and adds the DSH 0.3 root-tool-registry regression. **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`, run `42345995305`); **0.9.2 was published** (run `38406696598`) and 0.9.3's release run was `38428072425`. This matrix now covers 0.9.6, so the table is updated to this version (candidate): 0.9.6's release workflow runs the same six-version gate before `pnpm pack`, and after publication the candidate tag is replaced with released plus the tarball / shasum / integrity facts.
+This table previously recorded the **0.9.0**, **0.9.1**, **0.9.3**, and **0.9.4** candidate/released results. 0.9.4 shipped with the `<0.3.0-0` ceiling, so plugin-manager compatibility rejects it on 0.3.0-rc.1; 0.9.5 widens both `engines.dsh` and the tool peer to `<0.4.0-0` and adds the DSH 0.3 root-tool-registry regression. **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`, run `42345995305`); **0.9.2 was published** (run `38406696598`) and 0.9.3's release run was `38428072425`. 0.9.6 is published on npm (`dist-tags.latest` = `0.9.6`, run `49324218426`), so the table is updated to this version: its six-version gate passed in PR CI run `49321581077` and main CI run `49324135887`; the workflow's automated publish was stopped by EOTP and the release was backfilled by a browser-OTP-authenticated local `npm publish`.
 
 2026-10-29 verification-script repair: nightly checks use Node 24 for the Node ≥24.9 requirement of DSH `0.2.2-alpha.2`. The verifier selects single-call or batch execution via the public `setExecutor` capability, checks result cardinality and call IDs, and never retries failures. This repair is not yet published to npm; see the [verification record](docs/verification-dsh-2026-10-29.md).
 
