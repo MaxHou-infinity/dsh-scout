@@ -73,7 +73,7 @@ export const inject = ['tools']
  * to load never runs at all, so "is it loaded, and which version?" is answered
  * by the settings plugin list instead.
  */
-export const PLUGIN_VERSION = '0.9.6'
+export const PLUGIN_VERSION = '0.9.7'
 
 export interface Config {
   /** Default directory for case exports; case files land under `<scoutDir>/<caseId>/`. */

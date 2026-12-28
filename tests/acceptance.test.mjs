@@ -1753,7 +1753,7 @@ test('T-C · one release literal across the exported constant, package.json and 
   // would assert nothing. This literal is the third, independent statement, so a
   // bump that updates the manifest but forgets the constant (or vice versa)
   // fails here instead of shipping a mislabelled build.
-  const RELEASE_VERSION = '0.9.6'
+  const RELEASE_VERSION = '0.9.7'
 
   assert.equal(PLUGIN_VERSION, RELEASE_VERSION, 'the exported constant must be the release literal')
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))

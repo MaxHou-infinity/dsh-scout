@@ -1,6 +1,6 @@
 {
   "name": "dsh-scout",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "description": "Evidence-driven company and job intelligence plugin for DeepSeek Harness.",
   "icon": "./assets/icon.svg",
   "license": "MIT",
@@ -49,11 +49,11 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.1.0-rc.6 <0.4.0-0"
+    "dsh": ">=0.1.0-rc.6 <0.5.0-0"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.2 <5",
-    "@deepseek-ai/dsh-tools": ">=0.1.0-rc.6 <0.4.0-0"
+    "@deepseek-ai/dsh-tools": ">=0.1.0-rc.6 <0.5.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -61,13 +61,13 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.0",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
     "@types/node": "^24.0.0",
     "typescript": "^5.8.3"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "~3.20.0"
+    "@deepseek-ai/schemastery": "~3.21.0"
   },
   "dsh": {
     "manifestVersion": 1,

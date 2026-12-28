@@ -4,6 +4,33 @@
 
 本文件从 0.9.1 开始记录；0.9.0 及更早版本的变更见仓库的 git tag。
 
+## [0.9.7] - 2026-12-28
+
+**待发布**：本条目描述冻结为 0.9.7 的工作树；npm 元数据在发布后补记。0.9.7 是兼容性修复版本：DSH 0.4.0 线发布后（`latest` / `next` = `0.4.0-rc.1`，`alpha` = `0.4.0-alpha.3`），`engines.dsh` 的旧上界 `<0.4.0-0` 让插件管理器在安装阶段直接拒绝 `dsh-scout@0.9.6`，夜间兼容工作流三个渠道全部失败；本版把声明与工具 peer 扩到 `<0.5.0-0>`，并在真实宿主上重跑完整六步门禁。不新增工具、命令、Skill、运行时契约或 client 入口。
+
+### Fixed
+
+- **DSH 0.4.0 线安装被拒**：夜间检查的 `latest` / `next` 作业解析到 DSH `0.4.0-rc.1`、`alpha` 作业解析到 `0.4.0-alpha.3` 后，三个作业都在 profile 安装步骤被 `incompatible-version` 拒绝（`requirements {"engines.dsh":">=0.1.0-rc.6 <0.4.0-0"}`）。本版扩大兼容声明并在两个精确版本上实测通过。
+- **夜间兼容检查长期变红**：适配后的版本落在夜间检查每天解析的三个渠道内，不再需要逐 profile 做精确版本豁免。
+
+### Changed
+
+- **DSH 兼容范围**：`engines.dsh` 与 `peerDependencies['@deepseek-ai/dsh-tools']` 由 `>=0.1.0-rc.6 <0.4.0-0` 扩到 `>=0.1.0-rc.6 <0.5.0-0`；`@deepseek-ai/cordis` peer 保持 `>=4.0.2 <5`，不缩窄旧宿主兼容面。DSH 0.3.0-rc.2 → 0.4.0-rc.1 的升级指南没有触及本插件使用的接口（`ctx.tools.register` / `defineTool`、`ctx.get('fs')`、`ctx.appExit`、`ctx.effect`），插件源码无需改动。
+- **开发依赖对齐最新宿主**：`@deepseek-ai/dsh-tools` `0.3.0-rc.2` → `0.4.0-rc.1`，`@deepseek-ai/cordis` `4.2.0` → `4.3.0`，`@deepseek-ai/schemastery` `~3.20.0` → `~3.21.0`；`pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 同步到 `0.4.0-rc.1` 系列。
+- **门禁矩阵与默认宿主**：`scripts/check-release.mjs` 的精确版本矩阵加入 `0.4.0-rc.1`（七个版本），`scripts/profile-smoke.mjs` 的默认 `DSH_VERSION` 改为 `0.4.0-rc.1`。
+- **发布文档与守卫**：README / README.en / 产品契约 / 安装 checklist 的当前版本、兼容范围、验证矩阵与路线图同步更新；测试里的版本字面量、兼容范围与默认宿主断言同步到 0.9.7。
+
+### Verification
+
+- `DSH_VERSION=0.4.0-rc.1 npm run test:profile`：PASS（六步真实宿主链 + 负向对照，13 个工具挂载）。
+- `DSH_VERSION=0.4.0-alpha.3 npm run test:profile`：PASS。
+- `npm test`：167/167；`npm run test:acceptance`：17/17；`npm run check:release`：PASS（7 DSH versions, `>=0.1.0-rc.6 <0.5.0-0`）；`pnpm pack --dry-run`：PASS。
+
+### Known boundaries
+
+- **`0.4.0-rc.1` 是精确版本认证**：声明范围 `<0.5.0-0` 覆盖整个 0.4 线，但未来 0.4.x 仍需夜间 channel 检查与实测。
+- **旧宿主回归面保留**：`0.1.0-rc.6` 至 `0.3.0-rc.2` 的五个精确版本仍在发布门禁矩阵中，作为兼容范围下界与旧线回归。
+
 ## [0.9.6] - 2026-12-14
 
 **已发布**（2026-12-15）：npm `dsh-scout@0.9.6`（`dist-tags.latest` = `0.9.6`），tarball `https://registry.npmjs.org/dsh-scout/-/dsh-scout-0.9.6.tgz`（**28 个文件**，unpacked 806.6 kB，asset 226,266 B），shasum `f8effc9a9aeb2f14997c9c6f34e99ec04d6a74d8`，integrity `sha512-aeSroMYNdpixC062zOwZvbpYwT7OMi8FKdQ41x5pkLaTfO+ppnyHKcodh7ecPg3eD7D7osNoHUx95snz7IgWYQ==`，**不带 Sigstore provenance**（本次由浏览器 OTP 认证后的本地 `npm publish` 补发，npm registry 无 attestations）。GitHub Release [`v0.9.6`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.6) 已创建并附同字节的 `dsh-scout-0.9.6.tgz`（SHA-256 `c5d3e48707cfb13c51013e43753afd2d6888a23e631bbbf45320416e12b9e7c4`）；git tag `v0.9.6` 指向 merge commit `91478f6`。发布 workflow run `49324218426`（attempt 2）的六版本门禁与 `pnpm pack` 通过，但自动 `npm publish` 被 EOTP（2FA）拦截。0.9.6 是 0.9.5 的收口版本：它把最新宿主 **DSH `0.3.0-rc.2`** 纳入真实宿主认证与精确版本矩阵，关闭 0.9.2 遗留的 **G1**（同一案例冷启动后理由措辞改变），并把 0.9.5 的 **SHA-256 清单写进导出完成标记**——导出目录离开工具返回值后仍可独立校验。不新增工具、不改决策规则、不开启 client 面板或 `storageDomain` 重写。

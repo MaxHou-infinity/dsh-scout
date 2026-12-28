@@ -14,7 +14,7 @@
  *     and the code or the host changed);
  *   - a failure OUTSIDE `engines.dsh` is reported with the `OUT OF DECLARED
  *     RANGE` prefix: it is expected drift when DSH publishes a new major line
- *     (for example `0.4.0-alpha.1` against `<0.4.0-0`), not a code regression.
+ *     (for example `0.5.0-alpha.1` against `<0.5.0-0`), not a code regression.
  * Set `DSH_ALLOW_OUT_OF_RANGE=1` to keep an out-of-range channel job green while
  * still printing the distinct prefix.
  *
@@ -39,7 +39,7 @@
  * In plain node-semver mode a prerelease version only satisfies a comparator set
  * when some comparator shares its [major, minor, patch] tuple, which would
  * reject the entire verified 0.2 prerelease line. Measured with semver 7.8.5
- * against `engines.dsh = ">=0.1.0-rc.6 <0.4.0-0"`:
+ * against `engines.dsh = ">=0.1.0-rc.6 <0.5.0-0"`:
  *
  *   version        plain   includePrerelease
  *   0.1.0-rc.6     true    true
@@ -50,7 +50,9 @@
  *   0.2.9          true    true
  *   0.3.0-alpha.1  true    true
  *   0.3.0          true    true
- *   0.4.0-0        false   false
+ *   0.4.0-alpha.3  false   true
+ *   0.4.0-rc.1     false   true
+ *   0.5.0-0        false   false
  *
  * This matcher was differentially tested against semver 7.8.5 with
  * `{ includePrerelease: true }` and agrees on every case above plus
@@ -72,6 +74,7 @@ const DEFAULT_VERIFIED_DSH_VERSIONS = [
   '0.2.1-alpha.2',
   '0.3.0-rc.1',
   '0.3.0-rc.2',
+  '0.4.0-rc.1',
 ]
 const ALLOW_OUT_OF_RANGE = process.env.DSH_ALLOW_OUT_OF_RANGE === '1'
 const command = name => process.platform === 'win32' ? `${name}.cmd` : name
