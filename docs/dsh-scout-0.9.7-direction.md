@@ -1,6 +1,6 @@
 # dsh-scout 0.9.7 — DSH 0.4 兼容性修复
 
-状态：候选（待发布）。
+状态：已发布（2026-12-28）。
 
 ## 问题
 
@@ -30,7 +30,8 @@ DSH 0.3.0-rc.2 → 0.4.0-rc.1 的升级指南（已读本机 `0.4.0-rc.1` 的 `d
 
 - `DSH_VERSION=0.4.0-rc.1 npm run test:profile`：PASS（真实宿主六步链：创建/导出/冷重启/惰性回填/跨语言导入/卸载 + 完成标记缺失与 `complete:false` 负向对照 + 输出 schema 负向对照；13 个工具挂载）。
 - `DSH_VERSION=0.4.0-alpha.3 npm run test:profile`：PASS。
-- `npm test`、`npm run test:acceptance`、`npm run check:release`（七版本矩阵）、`pnpm pack --dry-run`：见变更提交与 CI。
+- `npm test`：167/167；`npm run test:acceptance`：17/17；`npm run check:release`（七版本矩阵）：PASS；`pnpm pack --dry-run`：PASS。
+- 发布：npm `dsh-scout@0.9.7`（`dist-tags.latest` = `0.9.7`，28 个文件，unpacked 814,102 B，shasum `1f598feb52ecdecbbd2aeb992d2619938f876620`，integrity `sha512-+5vYrevU6FSWeo0YvnJCkRe4pc5mgOi8/Be8yEiHXd+wY00GptMfULZL85+kYudMgQljoKfBqNc7rNpAwsSb6A==`，带 Sigstore provenance）；release workflow run `52199821396` attempt 2 success（attempt 1 因 trusted publisher 配置过期报 `ENEEDAUTH`，重建配置后成功）；GitHub Release `v0.9.7` 附件 `dsh-scout-0.9.7.tgz`（229,866 B，SHA-256 `026f8b149d5011bc7c985d2e1911738873a58b88304dd9b39e1598d78640204d`），annotated tag 指向提交 `9a9b380`。
 
 ## 边界
 

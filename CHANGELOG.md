@@ -6,7 +6,7 @@
 
 ## [0.9.7] - 2026-12-28
 
-**待发布**：本条目描述冻结为 0.9.7 的工作树；npm 元数据在发布后补记。0.9.7 是兼容性修复版本：DSH 0.4.0 线发布后（`latest` / `next` = `0.4.0-rc.1`，`alpha` = `0.4.0-alpha.3`），`engines.dsh` 的旧上界 `<0.4.0-0` 让插件管理器在安装阶段直接拒绝 `dsh-scout@0.9.6`，夜间兼容工作流三个渠道全部失败；本版把声明与工具 peer 扩到 `<0.5.0-0>`，并在真实宿主上重跑完整六步门禁。不新增工具、命令、Skill、运行时契约或 client 入口。
+**已发布**（2026-12-28）：npm `dsh-scout@0.9.7`（`dist-tags.latest` = `0.9.7`），tarball `https://registry.npmjs.org/dsh-scout/-/dsh-scout-0.9.7.tgz`（**28 个文件**，unpacked 814,102 B，shasum `1f598feb52ecdecbbd2aeb992d2619938f876620`，integrity `sha512-+5vYrevU6FSWeo0YvnJCkRe4pc5mgOi8/Be8yEiHXd+wY00GptMfULZL85+kYudMgQljoKfBqNc7rNpAwsSb6A==`，**带 Sigstore provenance**），由 release workflow run `52199821396`（attempt 2）通过 GitHub Actions Trusted Publishing（OIDC）直接发布；attempt 1 因 trusted publisher 配置超过 2 天未完成首次发布而过期（token exchange 失败被 npm 报为 `ENEEDAUTH`），在 npmjs.com 重建后重跑成功。GitHub Release [`v0.9.7`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.7) 已创建，附件 `dsh-scout-0.9.7.tgz`（229,866 B，SHA-256 `026f8b149d5011bc7c985d2e1911738873a58b88304dd9b39e1598d78640204d`；由 `pnpm pack` 生成，与 npm registry 自行打包的 tarball 字节不同），git tag `v0.9.7`（annotated）指向提交 `9a9b380`。0.9.7 是兼容性修复版本：DSH 0.4.0 线发布后（`latest` / `next` = `0.4.0-rc.1`，`alpha` = `0.4.0-alpha.3`），`engines.dsh` 的旧上界 `<0.4.0-0` 让插件管理器在安装阶段直接拒绝 `dsh-scout@0.9.6`，夜间兼容工作流三个渠道全部失败；本版把声明与工具 peer 扩到 `<0.5.0-0>`，并在真实宿主上重跑完整六步门禁。不新增工具、命令、Skill、运行时契约或 client 入口。
 
 ### Fixed
 
@@ -25,6 +25,8 @@
 - `DSH_VERSION=0.4.0-rc.1 npm run test:profile`：PASS（六步真实宿主链 + 负向对照，13 个工具挂载）。
 - `DSH_VERSION=0.4.0-alpha.3 npm run test:profile`：PASS。
 - `npm test`：167/167；`npm run test:acceptance`：17/17；`npm run check:release`：PASS（7 DSH versions, `>=0.1.0-rc.6 <0.5.0-0`）；`pnpm pack --dry-run`：PASS。
+- release workflow run `52199821396`：attempt 1 的七版本门禁与 `pnpm pack` 通过，`npm publish` 因 trusted publisher 配置过期报 `ENEEDAUTH`；重建配置后 attempt 2 的七版本门禁、`pnpm pack`、`npm publish`（OIDC，带 provenance）与 GitHub Release 全部 success。
+- push CI run `52197799628`：success；重新触发的夜间兼容工作流 run `52197802791`：latest / next / alpha 三个作业全部 success。
 
 ### Known boundaries
 

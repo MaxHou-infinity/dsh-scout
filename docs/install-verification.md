@@ -3,7 +3,7 @@
 状态：0.9.3 新增（评审 §5.6）。
 用途：每次**发版前手工跑一次**，覆盖自动化门禁结构上覆盖不到的那条 lane——桌面 App 的 `desktop` profile 由 Electron 应用独占，CLI 无法管理它。
 
-> **0.9.7 发布状态（2026-12-28，待发布）**：本版把 DSH 兼容声明（`engines.dsh` 与工具 peer）扩到 `>=0.1.0-rc.6 <0.5.0-0`，修复夜间兼容检查在 DSH 0.4.0 线上的安装拒绝；已在隔离 profile 的真实宿主 `0.4.0-rc.1` 与 `0.4.0-alpha.3` 上跑通完整门禁。发布完成后补记 npm 与 GitHub Release 元数据。上一版 `0.9.6` 是当前 npm `latest`，只声明支持到 `<0.4.0-0`。
+> **0.9.7 发布状态（2026-12-28，已发布）**：npm `dsh-scout@0.9.7`（`dist-tags.latest` = `0.9.7`，28 个文件，unpacked 814,102 B，shasum `1f598feb52ecdecbbd2aeb992d2619938f876620`，integrity `sha512-+5vYrevU6FSWeo0YvnJCkRe4pc5mgOi8/Be8yEiHXd+wY00GptMfULZL85+kYudMgQljoKfBqNc7rNpAwsSb6A==`，带 Sigstore provenance）已上线；由 release workflow run `52199821396`（attempt 2）通过 GitHub Actions Trusted Publishing（OIDC）直接发布。GitHub Release `v0.9.7` 附件 `dsh-scout-0.9.7.tgz`（229,866 B，SHA-256 `026f8b149d5011bc7c985d2e1911738873a58b88304dd9b39e1598d78640204d`；由 `pnpm pack` 生成，与 npm tarball 字节不同）。本版把 DSH 兼容声明（`engines.dsh` 与工具 peer）扩到 `>=0.1.0-rc.6 <0.5.0-0`，修复夜间兼容检查在 DSH 0.4.0 线上的安装拒绝；已在隔离 profile 的真实宿主 `0.4.0-rc.1` 与 `0.4.0-alpha.3` 上跑通完整门禁，安装步骤可直接使用。
 
 两条 lane 的分工：
 
