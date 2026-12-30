@@ -11,7 +11,7 @@
 
 In one sentence: **it helps an agent answer — "Is this company and this role worth taking to the next round, and what must I verify in the interview?"** Every conclusion is tied to a real source; company self-description and funding news are never treated as verified facts.
 
-> **0.9.8 (current, candidate)**: adapts to DSH 0.4.1-alpha.1's `ctx.fs.writeText` write-options contract (`{ createMode: 0o644 }`, still compatible with older hosts); runs the full six-step gate on the real **DSH 0.4.0-rc.2** and **0.4.1-alpha.1** hosts and adds them to the nine-version matrix; no new tools, commands, or runtime contract changes. See the [0.9.8 design](docs/dsh-scout-0.9.8-direction.md).
+> **0.9.8 (current, published)**: adapts to DSH 0.4.1-alpha.1's `ctx.fs.writeText` write-options contract (`{ createMode: 0o644 }`, still compatible with older hosts); runs the full six-step gate on the real **DSH 0.4.0-rc.2** and **0.4.1-alpha.1** hosts and adds them to the nine-version matrix; no new tools, commands, or runtime contract changes. See the [0.9.8 design](docs/dsh-scout-0.9.8-direction.md).
 
 ## Naming
 
@@ -115,7 +115,7 @@ The generated report contains:
 
 ## Install
 
-> **0.9.8 release status (2026-12-30, pending)**: pre-release verification is in progress. The npm `latest` tag is still `0.9.7`, which fails `scout_export` on DSH `0.4.1-alpha.1` because of the `writeText` options contract change. This version fixes the write options while remaining compatible with older hosts; it passes the full six-step gate on real, isolated-profile **DSH 0.4.0-rc.2** and **0.4.1-alpha.1** hosts. Once published, this note will be updated with the `v0.9.8` GitHub Release artifact `dsh-scout-0.9.8.tgz`, the npm publication, and artifact metadata. Until then do not run the install commands below directly.
+> **0.9.8 release status (2026-12-30, published)**: the npm [0.9.8 package](https://www.npmjs.com/package/dsh-scout/v/0.9.8) is live (`dist-tags.latest` = `0.9.8`, 28 files, unpacked 821,126 B, shasum `3fddf4ed8b081b3a4284f6a3ed1d22a475aebf7f`, integrity `sha512-99F/gBCPFZZ5KyIQ+3rsZ5ScWEGmeytyyKJi2ClJpVYyPcpl8/sJpqCwbBWp73WWR4l1cgY9OzazwvfoYeVlAg==`); it was published directly by GitHub Actions Trusted Publishing (OIDC) and has **Sigstore provenance**. The GitHub Release [`v0.9.8`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.8) has been created with `dsh-scout-0.9.8.tgz` (SHA-256 `e2d133ed2cc19fbaf53c4cd82c20f62be6f040462335335baa0b88c67e22cb5e`, 231,927 B; produced by `pnpm pack`, so its bytes differ from the tarball npm packs itself). Release workflow run `52767706258` passed its nine-version gate, `pnpm pack`, `npm publish`, and GitHub Release; the install commands below now work directly.
 
 First decide where you run it — the two entry points install differently, and they must not be mixed:
 
@@ -266,7 +266,7 @@ A hand-written grant is bound by the same four boundaries above (exact versions 
 dsh-scout release gate: PASS (9 DSH versions, >=0.1.0-rc.6 <0.5.0-0)
 ```
 
-| DSH version | Role | 0.9.8 (candidate tarball) |
+| DSH version | Role | 0.9.8 (released) |
 | --- | --- | --- |
 | `0.1.0-rc.6` | lower bound | Pass |
 | `0.1.2-rc.1` | old-version regression | Pass |
@@ -278,7 +278,7 @@ dsh-scout release gate: PASS (9 DSH versions, >=0.1.0-rc.6 <0.5.0-0)
 | `0.4.0-rc.2` | **latest desktop-app and npm runtime (newly certified by 0.9.8)** | Pass |
 | `0.4.1-alpha.1` | **alpha-channel runtime (write-options contract certified by 0.9.8)** | Pass |
 
-This table previously recorded the **0.9.0**, **0.9.1**, **0.9.3**, and **0.9.4** candidate/released results. 0.9.4 shipped with the `<0.3.0-0` ceiling, so plugin-manager compatibility rejects it on 0.3.0-rc.1; 0.9.5 widens both `engines.dsh` and the tool peer to `<0.4.0-0` and adds the DSH 0.3 root-tool-registry regression; 0.9.6 certifies 0.3.0-rc.2 and closes G1; 0.9.7 widens both ranges to `<0.5.0-0` and certifies 0.4.0-rc.1 (the alpha channel's 0.4.0-alpha.3 is also exercised by the nightly); 0.9.8 fixes the `writeText` write-options contract on DSH 0.4.1-alpha.1 (`{ createMode: 0o644 }`) and certifies 0.4.0-rc.2 and 0.4.1-alpha.1. **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`, run `42345995305`); **0.9.2 was published** (run `38406696598`) and 0.9.3's release run was `38428072425`; 0.9.6 is published on npm (`dist-tags.latest` = `0.9.6`, run `49324218426`), backfilled by a browser-OTP-authenticated local `npm publish`; 0.9.7 is published on npm (`dist-tags.latest` = `0.9.7`, run `52199821396`), published directly through OIDC trusted publishing with Sigstore provenance. 0.9.8 is a candidate tarball: the release workflow runs the same nine-version gate before `pnpm pack`, and publication backfills tarball / shasum / integrity metadata and updates the release state, so the table is updated to this version.
+This table previously recorded the **0.9.0**, **0.9.1**, **0.9.3**, and **0.9.4** candidate/released results. 0.9.4 shipped with the `<0.3.0-0` ceiling, so plugin-manager compatibility rejects it on 0.3.0-rc.1; 0.9.5 widens both `engines.dsh` and the tool peer to `<0.4.0-0` and adds the DSH 0.3 root-tool-registry regression; 0.9.6 certifies 0.3.0-rc.2 and closes G1; 0.9.7 widens both ranges to `<0.5.0-0` and certifies 0.4.0-rc.1 (the alpha channel's 0.4.0-alpha.3 is also exercised by the nightly); 0.9.8 fixes the `writeText` write-options contract on DSH 0.4.1-alpha.1 (`{ createMode: 0o644 }`) and certifies 0.4.0-rc.2 and 0.4.1-alpha.1. **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`, run `42345995305`); **0.9.2 was published** (run `38406696598`) and 0.9.3's release run was `38428072425`; 0.9.6 is published on npm (`dist-tags.latest` = `0.9.6`, run `49324218426`), backfilled by a browser-OTP-authenticated local `npm publish`; 0.9.7 is published on npm (`dist-tags.latest` = `0.9.7`, run `52199821396`), published directly through OIDC trusted publishing with Sigstore provenance. 0.9.8 is published on npm (`dist-tags.latest` = `0.9.8`, run `52767706258`), published directly through OIDC trusted publishing with Sigstore provenance, so the table is updated to this version: its nine-version gate passed in release workflow run `52767706258` and push CI run `52694376210`, matching the local `npm run check:release` result.
 
 2026-10-29 verification-script repair: nightly checks use Node 24 for the Node ≥24.9 requirement of DSH `0.2.2-alpha.2`. The verifier selects single-call or batch execution via the public `setExecutor` capability, checks result cardinality and call IDs, and never retries failures. This repair is not yet published to npm; see the [verification record](docs/verification-dsh-2026-10-29.md).
 

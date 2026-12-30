@@ -3,7 +3,7 @@
 状态：0.9.3 新增（评审 §5.6）。
 用途：每次**发版前手工跑一次**，覆盖自动化门禁结构上覆盖不到的那条 lane——桌面 App 的 `desktop` profile 由 Electron 应用独占，CLI 无法管理它。
 
-> **0.9.8 发布状态（2026-12-30，待发布）**：修复 DSH `0.4.1-alpha.1` 的 `ctx.fs.writeText` 写入选项契约（传入 `{ createMode: 0o644 }`，同时兼容旧宿主）；已在隔离 profile 的真实宿主 `0.4.0-rc.2` 与 `0.4.1-alpha.1` 上跑通完整六步门禁。发布完成后回填 npm 与 GitHub Release 元数据（候选附件名 `dsh-scout-0.9.8.tgz`）；发布前安装命令不可直接使用。上一版 `0.9.7` 是当前 npm `latest`，只支持到 `0.4.0-rc.2` 的 `writeText` 契约。
+> **0.9.8 发布状态（2026-12-30，已发布）**：npm `dsh-scout@0.9.8`（`dist-tags.latest` = `0.9.8`，28 个文件，unpacked 821,126 B，shasum `3fddf4ed8b081b3a4284f6a3ed1d22a475aebf7f`，integrity `sha512-99F/gBCPFZZ5KyIQ+3rsZ5ScWEGmeytyyKJi2ClJpVYyPcpl8/sJpqCwbBWp73WWR4l1cgY9OzazwvfoYeVlAg==`，带 Sigstore provenance）已上线；由 release workflow run `52767706258`（attempt 1）通过 GitHub Actions Trusted Publishing（OIDC）直接发布。GitHub Release `v0.9.8` 附件 `dsh-scout-0.9.8.tgz`（231,927 B，SHA-256 `e2d133ed2cc19fbaf53c4cd82c20f62be6f040462335335baa0b88c67e22cb5e`；由 `pnpm pack` 生成，与 npm tarball 字节不同）。本版修复 DSH `0.4.1-alpha.1` 的 `ctx.fs.writeText` 写入选项契约（传入 `{ createMode: 0o644 }`，同时兼容旧宿主）；已在隔离 profile 的真实宿主 `0.4.0-rc.2` 与 `0.4.1-alpha.1` 上跑通完整六步门禁，安装步骤可直接使用。
 
 两条 lane 的分工：
 

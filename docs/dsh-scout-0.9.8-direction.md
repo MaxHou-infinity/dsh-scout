@@ -1,6 +1,6 @@
 # dsh-scout 0.9.8 — DSH 0.4.1-alpha.1 写入选项适配
 
-状态：候选（待发布）。
+状态：已发布（2026-12-30）。
 
 ## 问题
 
@@ -25,7 +25,8 @@ set createMode to an integer from 0o000 through 0o777 and put the write guard in
 - `DSH_VERSION=0.4.1-alpha.1 npm run test:profile`：PASS（修复前在同一版本复现失败）。
 - `DSH_VERSION=0.4.0-rc.2 npm run test:profile`：PASS。
 - `npm test`：167/167；`npm run test:acceptance`：17/17；`npm run check:release`（九版本矩阵）：PASS；`pnpm pack --dry-run`：PASS。
-- 夜间兼容检查 run `52643510825` 的原始失败为 `alpha` 作业；修复后重跑由 CI 验证。
+- 夜间兼容检查 run `52643510825` 的原始失败为 `alpha` 作业；修复后重新触发的 run `52694385775`：latest / next / alpha 三个作业全部 success。
+- 发布：npm `dsh-scout@0.9.8`（`dist-tags.latest` = `0.9.8`，28 个文件，unpacked 821,126 B，shasum `3fddf4ed8b081b3a4284f6a3ed1d22a475aebf7f`，integrity `sha512-99F/gBCPFZZ5KyIQ+3rsZ5ScWEGmeytyyKJi2ClJpVYyPcpl8/sJpqCwbBWp73WWR4l1cgY9OzazwvfoYeVlAg==`，带 Sigstore provenance）；release workflow run `52767706258` attempt 1 success；GitHub Release `v0.9.8` 附件 `dsh-scout-0.9.8.tgz`（231,927 B，SHA-256 `e2d133ed2cc19fbaf53c4cd82c20f62be6f040462335335baa0b88c67e22cb5e`），annotated tag 指向提交 `31a4614`。
 
 ## 边界
 

@@ -24,7 +24,7 @@
 - **F4 · 依赖对齐**：`@deepseek-ai/schemastery` 由 `^3.18.2` 改为 `~3.18.4`，与宿主系列一致；`peerDependencies` 与 `engines.dsh` 范围不变。
 - **G1 已在 0.9.6 修复**：冷启动惰性回填与同语言导入不再改写决策理由或补 `decisionReasonCode`。`createCase()` 自创建起就产出 `decisionReasons.identity` 与 `decisionReasonCode: "identity"`；`decision` 不变。历史复现记录保留在 [0.9.2 门禁发现](dsh-scout-0.9.2-gate-findings.md)（仓库文档，不在 npm 包内）。
 
-**v0.9.8（当前版本）**（候选，2026-12-30）是**DSH 0.4.1-alpha.1 写入选项适配**：该宿主把 `ctx.fs.writeText` 的第三参数从可选写守卫改为必需的 `FsWriteOptions`（`{ createMode }`）；插件现在传入 `{ createMode: 0o644 }`（旧宿主将其视为无 `kind` 的 `expected` 守卫并忽略），修复 `scout_export` 在新宿主写入完成标记失败的问题。真实宿主门禁在 `0.4.0-rc.2` 与 `0.4.1-alpha.1` 上重跑通过，精确版本矩阵扩到九个版本。不新增工具、命令、Skill 或 client 入口。
+**v0.9.8（当前版本）**（已发布，2026-12-30）是**DSH 0.4.1-alpha.1 写入选项适配**：该宿主把 `ctx.fs.writeText` 的第三参数从可选写守卫改为必需的 `FsWriteOptions`（`{ createMode }`）；插件现在传入 `{ createMode: 0o644 }`（旧宿主将其视为无 `kind` 的 `expected` 守卫并忽略），修复 `scout_export` 在新宿主写入完成标记失败的问题。真实宿主门禁在 `0.4.0-rc.2` 与 `0.4.1-alpha.1` 上重跑通过，精确版本矩阵扩到九个版本。不新增工具、命令、Skill 或 client 入口。
 
 **v0.9.7**（已发布，2026-12-28）是**DSH 0.4 兼容性修复**：`engines.dsh` 与工具 peer 由 `>=0.1.0-rc.6 <0.4.0-0` 扩到 `>=0.1.0-rc.6 <0.5.0-0`，修复 DSH 0.4.0 线上插件管理器在安装阶段拒绝 `dsh-scout@0.9.6` 的夜间检查失败；在真实宿主 DSH `0.4.0-rc.1`（以及 alpha 渠道的 `0.4.0-alpha.3`）上重跑完整六步门禁，并把精确版本矩阵扩到七个版本。不新增工具、命令、Skill、运行时契约或 client 入口。
 

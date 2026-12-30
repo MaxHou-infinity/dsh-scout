@@ -11,7 +11,7 @@
 
 一句话说清楚：**它让 AI 帮你回答——"这家公司和这个岗位，值得进入下一轮吗？面试中还有哪些事项必须核验？"** 并且，每一个结论都挂靠真实的来源，绝不把"公司自述"或"融资新闻"当成已经核实的事实。
 
-> **0.9.8（当前版本，候选）**：适配 DSH 0.4.1-alpha.1 的 `ctx.fs.writeText` 写入选项契约（`{ createMode: 0o644 }`，同时兼容旧宿主）；在真实宿主 **DSH 0.4.0-rc.2** 与 **0.4.1-alpha.1** 上跑通完整六步门禁并加入九版本矩阵；不新增工具、命令或运行时契约变更。设计见 [0.9.8 方向](docs/dsh-scout-0.9.8-direction.md)。
+> **0.9.8（当前版本，已发布）**：适配 DSH 0.4.1-alpha.1 的 `ctx.fs.writeText` 写入选项契约（`{ createMode: 0o644 }`，同时兼容旧宿主）；在真实宿主 **DSH 0.4.0-rc.2** 与 **0.4.1-alpha.1** 上跑通完整六步门禁并加入九版本矩阵；不新增工具、命令或运行时契约变更。设计见 [0.9.8 方向](docs/dsh-scout-0.9.8-direction.md)。
 
 ## 命名
 
@@ -115,7 +115,7 @@ scout_export / scout_import  落盘持久化（六文件 + 完成标记 + SHA-25
 
 ## 安装
 
-> **0.9.8 发布状态（2026-12-30，待发布）**：发布前验证进行中；当前 npm `latest` 仍是 `0.9.7`（它在 DSH `0.4.1-alpha.1` 上会因 `writeText` 参数契约变更导致 `scout_export` 失败）。本版修复写入选项并保持旧宿主兼容；已在隔离 profile 的真实 DSH `0.4.0-rc.2` 与 `0.4.1-alpha.1` 上跑通完整六步门禁。发布完成后回填 `v0.9.8` 的 GitHub Release 附件 `dsh-scout-0.9.8.tgz`、npm 发布与产物元数据；在 0.9.8 发布前不要直接执行下面的安装命令。
+> **0.9.8 发布状态（2026-12-30，已发布）**：npm [0.9.8 包](https://www.npmjs.com/package/dsh-scout/v/0.9.8) 已上线（`dist-tags.latest` = `0.9.8`，28 个文件，unpacked 821,126 B，shasum `3fddf4ed8b081b3a4284f6a3ed1d22a475aebf7f`，integrity `sha512-99F/gBCPFZZ5KyIQ+3rsZ5ScWEGmeytyyKJi2ClJpVYyPcpl8/sJpqCwbBWp73WWR4l1cgY9OzazwvfoYeVlAg==`）；本次由 GitHub Actions Trusted Publishing（OIDC）直接发布，**带 Sigstore provenance**。GitHub Release [`v0.9.8`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.8) 已创建并附 `dsh-scout-0.9.8.tgz`（SHA-256 `e2d133ed2cc19fbaf53c4cd82c20f62be6f040462335335baa0b88c67e22cb5e`，231,927 B；由 `pnpm pack` 生成，与 npm registry 自行打包的 tarball 字节不同）。发布 workflow run `52767706258` 的九版本门禁、`pnpm pack`、`npm publish` 与 GitHub Release 全部 success；安装命令现在可直接使用。
 
 先确认你在哪运行——两条入口的安装方式完全不同，**不要混用**：
 
@@ -266,7 +266,7 @@ dsh plugin --profile <name> revoke-version <package>@<version> --dsh-version <ex
 dsh-scout release gate: PASS (9 DSH versions, >=0.1.0-rc.6 <0.5.0-0)
 ```
 
-| DSH 版本 | 角色 | 0.9.8（候选 tarball） |
+| DSH 版本 | 角色 | 0.9.8（已发布） |
 | --- | --- | --- |
 | `0.1.0-rc.6` | 兼容范围下界 | 通过 |
 | `0.1.2-rc.1` | 旧版回归 | 通过 |
@@ -278,7 +278,7 @@ dsh-scout release gate: PASS (9 DSH versions, >=0.1.0-rc.6 <0.5.0-0)
 | `0.4.0-rc.2` | **最新桌面 App 与 npm 运行时（0.9.8 新增认证）** | 通过 |
 | `0.4.1-alpha.1` | **alpha 渠道运行时（0.9.8 写入选项契约认证）** | 通过 |
 
-本表此前记录过 **0.9.0**、**0.9.1**、**0.9.3** 与 **0.9.4** 的候选/已发布结果。0.9.4 发布时的范围仍是 `<0.3.0-0`，因此 0.3.0-rc.1 会在插件管理器的兼容性门禁处被拒绝；0.9.5 的范围与 peer 同步扩到 `<0.4.0-0`，并新增 DSH 0.3 的 root tool registry 回归；0.9.6 认证 0.3.0-rc.2 并关闭 G1；0.9.7 把范围与 peer 扩到 `<0.5.0-0`，认证 0.4.0-rc.1（alpha 渠道的 0.4.0-alpha.3 也在夜间检查中实跑通过）；0.9.8 修复 DSH 0.4.1-alpha.1 的 `writeText` 写入选项契约（`{ createMode: 0o644 }`），认证 0.4.0-rc.2 与 0.4.1-alpha.1。**0.9.4 已发布到 npm**（`dist-tags.latest` = `0.9.4`，run `42345995305`）；更早的 **0.9.2 已发布到 npm**（run `38406696598`），0.9.3 的发布 run 为 `38428072425`；0.9.6 已发布到 npm（`dist-tags.latest` = `0.9.6`，run `49324218426`，最终以浏览器 OTP 认证的本地 `npm publish` 补发）；0.9.7 已发布到 npm（`dist-tags.latest` = `0.9.7`，run `52199821396`，OIDC trusted publishing 直接发布并带 Sigstore provenance）。本版 0.9.8 是候选 tarball：发布 workflow 在 `pnpm pack` 之前运行同一道九版本门禁，发布后回填 tarball / shasum / integrity 元数据并更新发布状态，故更新为本版本（候选）。
+本表此前记录过 **0.9.0**、**0.9.1**、**0.9.3** 与 **0.9.4** 的候选/已发布结果。0.9.4 发布时的范围仍是 `<0.3.0-0`，因此 0.3.0-rc.1 会在插件管理器的兼容性门禁处被拒绝；0.9.5 的范围与 peer 同步扩到 `<0.4.0-0`，并新增 DSH 0.3 的 root tool registry 回归；0.9.6 认证 0.3.0-rc.2 并关闭 G1；0.9.7 把范围与 peer 扩到 `<0.5.0-0`，认证 0.4.0-rc.1（alpha 渠道的 0.4.0-alpha.3 也在夜间检查中实跑通过）；0.9.8 修复 DSH 0.4.1-alpha.1 的 `writeText` 写入选项契约（`{ createMode: 0o644 }`），认证 0.4.0-rc.2 与 0.4.1-alpha.1。**0.9.4 已发布到 npm**（`dist-tags.latest` = `0.9.4`，run `42345995305`）；更早的 **0.9.2 已发布到 npm**（run `38406696598`），0.9.3 的发布 run 为 `38428072425`；0.9.6 已发布到 npm（`dist-tags.latest` = `0.9.6`，run `49324218426`，最终以浏览器 OTP 认证的本地 `npm publish` 补发）；0.9.7 已发布到 npm（`dist-tags.latest` = `0.9.7`，run `52199821396`，OIDC trusted publishing 直接发布并带 Sigstore provenance）。本版 0.9.8 已发布到 npm（`dist-tags.latest` = `0.9.8`，run `52767706258`，OIDC trusted publishing 直接发布并带 Sigstore provenance），故更新为本版本：九版本门禁在 release workflow run `52767706258` 与 push CI run `52694376210` 通过，本地 `npm run check:release` 同结果。
 
 2026-10-29 验证脚本修复：夜间检查改用 Node 24，以满足 DSH `0.2.2-alpha.2` 的 Node ≥24.9 要求；验证器通过公开的 `setExecutor` 能力区分单次与批量执行接口，并校验结果数量及调用 ID。失败不重试。该修复尚未发布到 npm，验证结果与边界见 [本次记录](docs/verification-dsh-2026-10-29.md)。
 

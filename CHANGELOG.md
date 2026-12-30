@@ -6,7 +6,7 @@
 
 ## [0.9.8] - 2026-12-30
 
-**待发布**：本条目描述冻结为 0.9.8 的工作树；npm 元数据在发布后补记。0.9.8 是 DSH 0.4.1-alpha.1 的兼容性修复版本：该宿主把 `ctx.fs.writeText` 的第三参数从可选写守卫改为必需的 `FsWriteOptions`（`{ createMode }`），0.9.7 在该宿主上导出时写入完成标记被拒（`set createMode to an integer from 0o000 through 0o777 and put the write guard in options.expected`），夜间检查的 alpha 作业失败；latest/next（0.4.0-rc.2）正常。本版传入 `{ createMode: 0o644 }`，同时兼容旧宿主，不新增工具、命令、Skill、运行时契约或 client 入口。
+**已发布**（2026-12-30）：npm `dsh-scout@0.9.8`（`dist-tags.latest` = `0.9.8`），tarball `https://registry.npmjs.org/dsh-scout/-/dsh-scout-0.9.8.tgz`（**28 个文件**，unpacked 821,126 B，shasum `3fddf4ed8b081b3a4284f6a3ed1d22a475aebf7f`，integrity `sha512-99F/gBCPFZZ5KyIQ+3rsZ5ScWEGmeytyyKJi2ClJpVYyPcpl8/sJpqCwbBWp73WWR4l1cgY9OzazwvfoYeVlAg==`，**带 Sigstore provenance**），由 release workflow run `52767706258`（attempt 1）通过 GitHub Actions Trusted Publishing（OIDC）直接发布。GitHub Release [`v0.9.8`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.8) 已创建，附件 `dsh-scout-0.9.8.tgz`（231,927 B，SHA-256 `e2d133ed2cc19fbaf53c4cd82c20f62be6f040462335335baa0b88c67e22cb5e`；由 `pnpm pack` 生成，与 npm registry 自行打包的 tarball 字节不同），git tag `v0.9.8`（annotated）指向提交 `31a4614`。0.9.8 是 DSH 0.4.1-alpha.1 的兼容性修复版本：该宿主把 `ctx.fs.writeText` 的第三参数从可选写守卫改为必需的 `FsWriteOptions`（`{ createMode }`），0.9.7 在该宿主上导出时写入完成标记被拒（`set createMode to an integer from 0o000 through 0o777 and put the write guard in options.expected`），夜间检查的 alpha 作业失败；latest/next（0.4.0-rc.2）正常。本版传入 `{ createMode: 0o644 }`，同时兼容旧宿主，不新增工具、命令、Skill、运行时契约或 client 入口。
 
 ### Fixed
 
@@ -24,6 +24,7 @@
 - `DSH_VERSION=0.4.0-rc.2 npm run test:profile`：PASS。
 - `DSH_VERSION=0.4.1-alpha.1 npm run test:profile`：PASS。
 - `npm test`：167/167；`npm run test:acceptance`：17/17；`npm run check:release`：PASS（9 DSH versions, `>=0.1.0-rc.6 <0.5.0-0`）；`pnpm pack --dry-run`：PASS。
+- release workflow run `52767706258`：九版本门禁、`pnpm pack`、`npm publish`（OIDC，带 provenance）与 GitHub Release 全部 success；push CI run `52694376210` success；随后触发的夜间兼容工作流 run `52694385775`：latest / next / alpha 三个作业全部 success。
 
 ### Known boundaries
 
