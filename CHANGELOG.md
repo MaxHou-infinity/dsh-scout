@@ -4,6 +4,32 @@
 
 本文件从 0.9.1 开始记录；0.9.0 及更早版本的变更见仓库的 git tag。
 
+## [0.9.8] - 2026-12-30
+
+**待发布**：本条目描述冻结为 0.9.8 的工作树；npm 元数据在发布后补记。0.9.8 是 DSH 0.4.1-alpha.1 的兼容性修复版本：该宿主把 `ctx.fs.writeText` 的第三参数从可选写守卫改为必需的 `FsWriteOptions`（`{ createMode }`），0.9.7 在该宿主上导出时写入完成标记被拒（`set createMode to an integer from 0o000 through 0o777 and put the write guard in options.expected`），夜间检查的 alpha 作业失败；latest/next（0.4.0-rc.2）正常。本版传入 `{ createMode: 0o644 }`，同时兼容旧宿主，不新增工具、命令、Skill、运行时契约或 client 入口。
+
+### Fixed
+
+- **DSH 0.4.1-alpha.1 导出失败**：`scout_export`（以及自动落盘）经 `persistFiles` 调用 `ctx.fs.writeText` 时现在传入 `{ createMode: 0o644 }`（共享工作区文件，与 DSH 文本工具默认一致）。旧宿主把同一个对象当作没有 `kind` 的 `expected` 守卫并忽略，因此整个声明范围保持可用。
+- **夜间兼容检查 alpha 作业变红**：run `52643510825` 中 latest/next 通过、alpha 失败；修复后在 `0.4.0-rc.2` 与 `0.4.1-alpha.1` 上都通过完整六步真实宿主门禁。
+
+### Changed
+
+- **开发依赖对齐最新宿主**：`@deepseek-ai/dsh-tools` `0.4.0-rc.1` → `0.4.0-rc.2`；`@deepseek-ai/cordis` 保持 `4.3.0`，`@deepseek-ai/schemastery` 保持 `~3.21.0`；`pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 同步到 `0.4.0-rc.2` 系列。
+- **门禁矩阵与默认宿主**：`scripts/check-release.mjs` 的精确版本矩阵加入 `0.4.0-rc.2` 与 `0.4.1-alpha.1`（九个版本），`scripts/profile-smoke.mjs` 的默认 `DSH_VERSION` 改为 `0.4.0-rc.2`。
+- **发布文档与守卫**：README / README.en / 产品契约 / 安装 checklist 的当前版本、兼容范围、验证矩阵与路线图同步更新；测试里的版本字面量、默认宿主断言同步到 0.9.8，并让 `tests/tools.test.mjs` 的 fs mock 按新宿主校验 `createMode`。
+
+### Verification
+
+- `DSH_VERSION=0.4.0-rc.2 npm run test:profile`：PASS。
+- `DSH_VERSION=0.4.1-alpha.1 npm run test:profile`：PASS。
+- `npm test`：167/167；`npm run test:acceptance`：17/17；`npm run check:release`：PASS（9 DSH versions, `>=0.1.0-rc.6 <0.5.0-0`）；`pnpm pack --dry-run`：PASS。
+
+### Known boundaries
+
+- **`0.4.1-alpha.1` 是精确版本认证**：声明范围 `<0.5.0-0` 覆盖整个 0.4 线，但未来 0.4.x 仍需夜间 channel 检查与实测。
+- **写守卫不使用**：插件导出始终无条件写文件；新契约中的 `expected` 守卫未启用，替换文件时保留目标原有的读、写、执行权限位（`createMode` 只作用于新文件）。
+
 ## [0.9.7] - 2026-12-28
 
 **已发布**（2026-12-28）：npm `dsh-scout@0.9.7`（`dist-tags.latest` = `0.9.7`），tarball `https://registry.npmjs.org/dsh-scout/-/dsh-scout-0.9.7.tgz`（**28 个文件**，unpacked 814,102 B，shasum `1f598feb52ecdecbbd2aeb992d2619938f876620`，integrity `sha512-+5vYrevU6FSWeo0YvnJCkRe4pc5mgOi8/Be8yEiHXd+wY00GptMfULZL85+kYudMgQljoKfBqNc7rNpAwsSb6A==`，**带 Sigstore provenance**），由 release workflow run `52199821396`（attempt 2）通过 GitHub Actions Trusted Publishing（OIDC）直接发布；attempt 1 因 trusted publisher 配置超过 2 天未完成首次发布而过期（token exchange 失败被 npm 报为 `ENEEDAUTH`），在 npmjs.com 重建后重跑成功。GitHub Release [`v0.9.7`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.7) 已创建，附件 `dsh-scout-0.9.7.tgz`（229,866 B，SHA-256 `026f8b149d5011bc7c985d2e1911738873a58b88304dd9b39e1598d78640204d`；由 `pnpm pack` 生成，与 npm registry 自行打包的 tarball 字节不同），git tag `v0.9.7`（annotated）指向提交 `9a9b380`。0.9.7 是兼容性修复版本：DSH 0.4.0 线发布后（`latest` / `next` = `0.4.0-rc.1`，`alpha` = `0.4.0-alpha.3`），`engines.dsh` 的旧上界 `<0.4.0-0` 让插件管理器在安装阶段直接拒绝 `dsh-scout@0.9.6`，夜间兼容工作流三个渠道全部失败；本版把声明与工具 peer 扩到 `<0.5.0-0>`，并在真实宿主上重跑完整六步门禁。不新增工具、命令、Skill、运行时契约或 client 入口。

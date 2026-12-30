@@ -24,7 +24,9 @@
 - **F4 · 依赖对齐**：`@deepseek-ai/schemastery` 由 `^3.18.2` 改为 `~3.18.4`，与宿主系列一致；`peerDependencies` 与 `engines.dsh` 范围不变。
 - **G1 已在 0.9.6 修复**：冷启动惰性回填与同语言导入不再改写决策理由或补 `decisionReasonCode`。`createCase()` 自创建起就产出 `decisionReasons.identity` 与 `decisionReasonCode: "identity"`；`decision` 不变。历史复现记录保留在 [0.9.2 门禁发现](dsh-scout-0.9.2-gate-findings.md)（仓库文档，不在 npm 包内）。
 
-**v0.9.7（当前版本）**（已发布，2026-12-28）是**DSH 0.4 兼容性修复**：`engines.dsh` 与工具 peer 由 `>=0.1.0-rc.6 <0.4.0-0` 扩到 `>=0.1.0-rc.6 <0.5.0-0`，修复 DSH 0.4.0 线上插件管理器在安装阶段拒绝 `dsh-scout@0.9.6` 的夜间检查失败；在真实宿主 DSH `0.4.0-rc.1`（以及 alpha 渠道的 `0.4.0-alpha.3`）上重跑完整六步门禁，并把精确版本矩阵扩到七个版本。不新增工具、命令、Skill、运行时契约或 client 入口。
+**v0.9.8（当前版本）**（候选，2026-12-30）是**DSH 0.4.1-alpha.1 写入选项适配**：该宿主把 `ctx.fs.writeText` 的第三参数从可选写守卫改为必需的 `FsWriteOptions`（`{ createMode }`）；插件现在传入 `{ createMode: 0o644 }`（旧宿主将其视为无 `kind` 的 `expected` 守卫并忽略），修复 `scout_export` 在新宿主写入完成标记失败的问题。真实宿主门禁在 `0.4.0-rc.2` 与 `0.4.1-alpha.1` 上重跑通过，精确版本矩阵扩到九个版本。不新增工具、命令、Skill 或 client 入口。
+
+**v0.9.7**（已发布，2026-12-28）是**DSH 0.4 兼容性修复**：`engines.dsh` 与工具 peer 由 `>=0.1.0-rc.6 <0.4.0-0` 扩到 `>=0.1.0-rc.6 <0.5.0-0`，修复 DSH 0.4.0 线上插件管理器在安装阶段拒绝 `dsh-scout@0.9.6` 的夜间检查失败；在真实宿主 DSH `0.4.0-rc.1`（以及 alpha 渠道的 `0.4.0-alpha.3`）上重跑完整六步门禁，并把精确版本矩阵扩到七个版本。不新增工具、命令、Skill、运行时契约或 client 入口。
 
 **v0.9.6**的主题是**最新宿主认证 + 跨冷启动可复现 + 导出自校验**：`engines.dsh` 与工具 peer 保持 `>=0.1.0-rc.6 <0.4.0-0`，在最新 DSH `0.3.0-rc.2` 上重新跑通真实宿主六步链，并把精确版本矩阵扩到六个版本；`createCase()` 从创建起就使用规范决策理由与 `decisionReasonCode`，关闭 G1；最终 `export.complete.json` 的 `integrity` 持久化六个数据文件的 SHA-256 清单。不新增工具、命令、Skill 或 client 入口。
 
@@ -149,7 +151,7 @@ scout-cases/<case-id>/
 - **Node 适用范围**：`engines.node >= 22.19` 只对 CLI / 门禁路径成立；桌面 App 自带运行时（实测 node 24.21.0 + pnpm 11.7.0），无需安装 Node。
 - **成功判据与排障面（两个 GUI 面，别混）**：**侧边栏 → 插件页**是**管理面**，回答「装的是哪版」——`dsh-scout` 在「已安装」里，**详情页**标题旁带 `v{version}`（`BundleInfo.version`），安装 / 启用 / 停用 / 移除都在这里；**设置 → 内置插件 → 插件列表**是**只读检查面**，回答「装没装 / 为什么没生效」——该行**已启用 + 运行中**（不是**已停用** / **启动失败** / **条件启用**），按「会话插件 / 全局插件」分组，**不显示版本号**（wire 行只有 `{ entryId, moduleName, meta?, enabled, fiberPhase }`）。再加上新开一轮对话是否出现 13 个 `scout_*` 工具、`/scout status <caseId>` 是否命中且输出末尾带 `· dsh-scout <version>`。CLI 的 `--dump-config` 只证明「组合进去了」，**不等于**运行时挂上了——不匹配时插件行被置为 disabled，且**这一行只对 CLI 用户可见**（stderr 打 `dsh: disabling profile plugin <row>: <reason>`）。桌面 App 没有可见 stderr、没有运行日志（实测 Electron 主进程的 fd0/fd1/fd2 指向 `/dev/null`，日志目录为空），插件被 disabled 时它自己不可能输出任何东西——但**答案就在 GUI 里**：启动时被禁用的行会被投影成插件列表里的「已停用」（宿主侧 `enabled: !entry.disabled`，`dsh-host-plugin-inventory/lib/index.js:131`），所以插件列表是桌面唯一的排障入口。
 - **版本豁免（桌面手动路径）**：桌面用户用不了 `allow-version`，需要在 `~/.dsh/profiles/desktop/compatibility.json` 手写豁免——平铺 JSON：精确 `package@version` → 允许的精确 DSH 版本数组，例如 `{ "dsh-scout@0.9.4": ["0.2.1-rc.5"] }`。与工具 / CLI 写入的是同一组边界：只接受精确版本、只授权「这一个包版本 + 这一个 DSH 版本」这一对、不随升级继承、不授权依赖安装脚本、下一次组合生效；手写绕过 `acceptRisk` 风险确认，写法不合规的记录会被忽略并告警（不会让 profile 不可用）。
-- **验收**：桌面路径由发版前手工 checklist 覆盖（`docs/install-verification.md`：Lane D 桌面 App / Lane C CLI，含两条 lane 的差异与触发时机，仓库文档、不在 npm 包内）；CLI 自动化仍是 `npm run test:profile` 的六步链与 `npm run check:release` 的七版本矩阵。
+- **验收**：桌面路径由发版前手工 checklist 覆盖（`docs/install-verification.md`：Lane D 桌面 App / Lane C CLI，含两条 lane 的差异与触发时机，仓库文档、不在 npm 包内）；CLI 自动化仍是 `npm run test:profile` 的六步链与 `npm run check:release` 的九版本矩阵。
 
 ## 6. 明确非目标
 

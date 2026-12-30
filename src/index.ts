@@ -73,7 +73,7 @@ export const inject = ['tools']
  * to load never runs at all, so "is it loaded, and which version?" is answered
  * by the settings plugin list instead.
  */
-export const PLUGIN_VERSION = '0.9.7'
+export const PLUGIN_VERSION = '0.9.8'
 
 export interface Config {
   /** Default directory for case exports; case files land under `<scoutDir>/<caseId>/`. */
@@ -110,13 +110,22 @@ interface ScoutFsTarget {
   targetKey: string
   displayPath: string
 }
+interface ScoutFsWriteOptions {
+  createMode: number
+}
 interface ScoutFs {
   resolve(path: string, opts?: ScoutFsResolveOptions): Promise<ScoutFsTarget>
   readText(target: ScoutFsTarget, signal?: unknown): Promise<string>
   writeText(
     target: ScoutFsTarget,
     content: string,
-    intent?: unknown,
+    /**
+     * DSH 0.4.1-alpha.1 moved this argument from an optional write guard to
+     * required `FsWriteOptions` (`{ createMode }`). Older hosts read the same
+     * object as an `expected` guard; without a `kind` field it is ignored, so
+     * one shape works across the whole declared DSH range.
+     */
+    options?: ScoutFsWriteOptions,
     signal?: unknown,
     /**
      * Per-call sandbox policy. Confined filesystem backends
@@ -127,6 +136,8 @@ interface ScoutFs {
     sandboxPolicy?: unknown,
   ): Promise<unknown>
 }
+/** New export files are shared workspace dossiers, matching DSH's `0644` text default. */
+const EXPORT_WRITE_OPTIONS: ScoutFsWriteOptions = { createMode: 0o644 }
 
 /** The host's per-session sandbox policy service, when the deployment has one. */
 interface ScoutSandboxPolicyService {
@@ -849,7 +860,7 @@ export function apply(ctx: Context, config: Config = {}) {
       const write = async (fileName: string, content: string) => {
         const target = await fs.resolve(`${targetDir}/${fileName}`, { cwd, signal })
         if (typeof target?.displayPath === 'string') absoluteDir = directoryOf(target.displayPath)
-        await fs.writeText(target, content, undefined, signal, sandboxPolicy)
+        await fs.writeText(target, content, EXPORT_WRITE_OPTIONS, signal, sandboxPolicy)
         const bytes = Buffer.byteLength(content, 'utf8')
         manifest.set(fileName, {
           name: fileName,

@@ -1016,7 +1016,7 @@ const sessionExec = (cwd = '/workspace/desk') => ({
   agent: { id: 'session-a', session: { header: { cwd } } },
 })
 
-test('export forwards the session sandbox policy to a confined filesystem backend', async () => {
+test('export passes DSH 0.4.1 write options and forwards the session sandbox policy to a confined filesystem backend', async () => {
   const workspace = '/workspace/desk'
   const writes = []
   const confinedFs = {
@@ -1026,7 +1026,15 @@ test('export forwards the session sandbox policy to a confined filesystem backen
     async readText() {
       throw new Error('not found')
     },
-    async writeText(target, content, intent, signal, sandboxPolicy) {
+    async writeText(target, content, options, signal, sandboxPolicy) {
+      // Mirrors @deepseek-ai/dsh-util-file-operations 0.4.1-alpha.1: the third
+      // argument is required FsWriteOptions, not the optional legacy guard.
+      if (
+        typeof options !== 'object' || options === null
+        || !Number.isInteger(options.createMode) || options.createMode < 0 || options.createMode > 0o777
+      ) {
+        throw new Error(`cannot write "${target.displayPath}": set createMode to an integer from 0o000 through 0o777 and put the write guard in options.expected`)
+      }
       // Mirrors @deepseek-ai/dsh-fs-sandbox: a missing fifth argument means
       // "deployment-default root", which denies the session workspace.
       if (!sandboxPolicy) {
@@ -1035,7 +1043,7 @@ test('export forwards the session sandbox policy to a confined filesystem backen
       if (!target.displayPath.startsWith(sandboxPolicy.workspaceRoot)) {
         throw new Error(`cannot write "${target.displayPath}": file access denied under workspace-write mode`)
       }
-      writes.push({ path: target.displayPath, policy: sandboxPolicy })
+      writes.push({ path: target.displayPath, policy: sandboxPolicy, createMode: options.createMode })
     },
   }
   const sandboxPolicy = {
@@ -1057,6 +1065,7 @@ test('export forwards the session sandbox policy to a confined filesystem backen
   assert.equal(exported.persisted, true)
   assert.equal(writes.length, 8, 'marker false + six payload files + marker true')
   assert.ok(writes.every(item => item.policy.workspaceRoot === workspace), 'the session workspace root is forwarded')
+  assert.ok(writes.every(item => item.createMode === 0o644), 'new export files request mode 0644')
 })
 
 test('a confinement refusal carries an actionable hint instead of the raw mode text only', async () => {

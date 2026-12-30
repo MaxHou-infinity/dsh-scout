@@ -52,6 +52,8 @@
  *   0.3.0          true    true
  *   0.4.0-alpha.3  false   true
  *   0.4.0-rc.1     false   true
+ *   0.4.0-rc.2     false   true
+ *   0.4.1-alpha.1  false   true
  *   0.5.0-0        false   false
  *
  * This matcher was differentially tested against semver 7.8.5 with
@@ -75,6 +77,8 @@ const DEFAULT_VERIFIED_DSH_VERSIONS = [
   '0.3.0-rc.1',
   '0.3.0-rc.2',
   '0.4.0-rc.1',
+  '0.4.0-rc.2',
+  '0.4.1-alpha.1',
 ]
 const ALLOW_OUT_OF_RANGE = process.env.DSH_ALLOW_OUT_OF_RANGE === '1'
 const command = name => process.platform === 'win32' ? `${name}.cmd` : name

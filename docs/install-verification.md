@@ -3,7 +3,7 @@
 状态：0.9.3 新增（评审 §5.6）。
 用途：每次**发版前手工跑一次**，覆盖自动化门禁结构上覆盖不到的那条 lane——桌面 App 的 `desktop` profile 由 Electron 应用独占，CLI 无法管理它。
 
-> **0.9.7 发布状态（2026-12-28，已发布）**：npm `dsh-scout@0.9.7`（`dist-tags.latest` = `0.9.7`，28 个文件，unpacked 814,102 B，shasum `1f598feb52ecdecbbd2aeb992d2619938f876620`，integrity `sha512-+5vYrevU6FSWeo0YvnJCkRe4pc5mgOi8/Be8yEiHXd+wY00GptMfULZL85+kYudMgQljoKfBqNc7rNpAwsSb6A==`，带 Sigstore provenance）已上线；由 release workflow run `52199821396`（attempt 2）通过 GitHub Actions Trusted Publishing（OIDC）直接发布。GitHub Release `v0.9.7` 附件 `dsh-scout-0.9.7.tgz`（229,866 B，SHA-256 `026f8b149d5011bc7c985d2e1911738873a58b88304dd9b39e1598d78640204d`；由 `pnpm pack` 生成，与 npm tarball 字节不同）。本版把 DSH 兼容声明（`engines.dsh` 与工具 peer）扩到 `>=0.1.0-rc.6 <0.5.0-0`，修复夜间兼容检查在 DSH 0.4.0 线上的安装拒绝；已在隔离 profile 的真实宿主 `0.4.0-rc.1` 与 `0.4.0-alpha.3` 上跑通完整门禁，安装步骤可直接使用。
+> **0.9.8 发布状态（2026-12-30，待发布）**：修复 DSH `0.4.1-alpha.1` 的 `ctx.fs.writeText` 写入选项契约（传入 `{ createMode: 0o644 }`，同时兼容旧宿主）；已在隔离 profile 的真实宿主 `0.4.0-rc.2` 与 `0.4.1-alpha.1` 上跑通完整六步门禁。发布完成后回填 npm 与 GitHub Release 元数据（候选附件名 `dsh-scout-0.9.8.tgz`）；发布前安装命令不可直接使用。上一版 `0.9.7` 是当前 npm `latest`，只支持到 `0.4.0-rc.2` 的 `writeText` 契约。
 
 两条 lane 的分工：
 
@@ -47,7 +47,7 @@
 
 **判据**：
 
-- 该范围在 **`includePrerelease: true`** 语义下满足 D1 的版本（示例：`0.4.0-rc.1` 与 `0.4.0-alpha.3` 满足）。注意默认 semver 语义会把它判成不满足——**以 DSH 的判定为准**（DSH 用 `evaluatePluginCompatibility()`，带 `includePrerelease: true`）；
+- 该范围在 **`includePrerelease: true`** 语义下满足 D1 的版本（示例：`0.4.0-rc.2` 与 `0.4.1-alpha.1` 满足）。注意默认 semver 语义会把它判成不满足——**以 DSH 的判定为准**（DSH 用 `evaluatePluginCompatibility()`，带 `includePrerelease: true`）；
 - 满足 → 进入 D3；
 - 不满足：先区分「声明范围过期」（DSH 升到了范围之外，插件其实还能跑）与「真实回归」（范围内却失败）。前者走 D2b 或换用声明兼容的插件版本；后者**停**，不要安装。
 
@@ -57,21 +57,21 @@
 
 **判据**：
 
-- 豁免写进 `~/.dsh/profiles/desktop/compatibility.json`（与 `package.json`、`cordis.patch.yml` 并列），形如 `{ "dsh-scout@0.9.7": ["0.4.0-rc.1"] }`——平铺 JSON：精确 `package@version` → 允许的精确 DSH 版本数组；
+- 豁免写进 `~/.dsh/profiles/desktop/compatibility.json`（与 `package.json`、`cordis.patch.yml` 并列），形如 `{ "dsh-scout@0.9.8": ["0.4.0-rc.2"] }`——平铺 JSON：精确 `package@version` → 允许的精确 DSH 版本数组；
 - 只有「这一个包版本 + 这一个 DSH 版本」这一对被授权：不随插件或 DSH 升级继承；**不授权**依赖的安装脚本；生效时机是下一次组合；
 - 手写文件**绕过**工具/CLI 的 `acceptRisk` 风险确认：不兼容的插件可能崩溃或损坏数据。写法不合规的记录会被读取方忽略并给出告警（不会让 profile 不可用）；
 - 授予豁免前 `list_version_exemptions` 里应看不到这对组合；授予后能查到。写完复跑 D3。
 
 ### D3. App 内安装
 
-**动作**：在**侧边栏 → 插件页**（安装、启用、停用、移除都在这一页；版本要在插件详情页里看）安装，spec 写**精确版本** `dsh-scout@0.9.7`（等价操作：`plugin_manager` 的 `install_bundle`，`target` 为该 spec）。不要用裸包名。｜待人工点一次确认（安装入口所在页面）
+**动作**：在**侧边栏 → 插件页**（安装、启用、停用、移除都在这一页；版本要在插件详情页里看）安装，spec 写**精确版本** `dsh-scout@0.9.8`（等价操作：`plugin_manager` 的 `install_bundle`，`target` 为该 spec）。不要用裸包名。｜待人工点一次确认（安装入口所在页面）
 
 **判据**：
 
 - 操作成功，无兼容性拒绝。拒绝的形态是 `incompatible-version` 错误，附每个被拒包的 `name` / `version` / `runtimeVersion` / 未满足的 `peers`；registry spec 会在 pnpm 运行前失败（什么都没下载、没有构建脚本执行），git / tarball spec 在抓取后判定；
 - pnpm 输出里出现最小发布年龄的豁免记录（`Added 1 entry to minimumReleaseAgeExclude`）——说明 pnpm 放行了这个刚发布的版本；
 - **待决定的依赖构建脚本为空**：本包不跑安装脚本（registry 安装实测 `pendingBuilds: []`）；
-- profile 清单已更新：`~/.dsh/profiles/desktop/package.json` 的 `dependencies` 出现 `"dsh-scout": "0.9.7"`，`dsh.profile.bundles` 出现 `dsh-scout`；
+- profile 清单已更新：`~/.dsh/profiles/desktop/package.json` 的 `dependencies` 出现 `"dsh-scout": "0.9.8"`，`dsh.profile.bundles` 出现 `dsh-scout`；
 - 失败时**回滚**判据：`package.json` 与 `pnpm-lock.yaml` 回到安装前的内容（与安装前备份/`git diff` 比对一致），没有半装状态。
 
 ### D4. 生效验证（不是"装上了"，是"挂上了"）
@@ -80,7 +80,7 @@
 
 **判据**（两个 GUI 面回答两个不同的问题，不要混用）：
 
-- **面 1 · 侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.7` 标签（`BundleInfo.version`）——**版本号只在这一页**，列表卡片上只有「实验性 / 异常」状态标签。｜待人工点一次确认
+- **面 1 · 侧边栏 → 插件页**：`dsh-scout` 出现在「已安装」里；**打开它的详情页**，标题旁带 `v0.9.8` 标签（`BundleInfo.version`）——**版本号只在这一页**，列表卡片上只有「实验性 / 异常」状态标签。｜待人工点一次确认
 - **面 2 · 设置 → 内置插件 → 插件列表**：`dsh-scout` 行显示 **已启用**（不是 **已停用** / **启动失败** / **条件启用**），运行状态 **运行中**（不是 **启动失败** / **等待依赖** / **未运行**）。这一页按「会话插件 / 全局插件」分组，两组都要看；**它不显示版本号**（wire 行只有 `entryId` / `moduleName` / `meta` / `enabled` / `fiberPhase`），而且**是只读检查面**——启用 / 停用 / 移除都在侧边栏插件页做。｜待人工点一次确认
 - 关键依据（为什么可以放心让用户看 GUI）：启动时被禁用的插件行——peer 版本不匹配是其中一种——会被投影到这一页的「已停用」，宿主侧就是 `enabled: !entry.disabled`（`dsh-host-plugin-inventory/lib/index.js:131`）。丢进 `/dev/null` 的那行 stderr，答案在 GUI 里。
 - bundle 清单里 `dsh-scout` 为 installed + enabled，rowId 为 `dsh-scout`（评审实测）；
@@ -117,7 +117,7 @@
 
 ## Lane C：CLI（自动化门禁）
 
-**命令**：`npm run test:profile`（= `node scripts/profile-smoke.mjs`）。`npm run check:release` 的顺序是：README 版本引用守卫（毫秒级，两份 README 的安装 / 制品引用必须等于 `package.json` 的 version）→ `npm test` → 在七个精确 DSH 版本（`0.1.0-rc.6` / `0.1.2-rc.1` / `0.2.0-rc.2` / `0.2.1-alpha.2` / `0.3.0-rc.1` / `0.3.0-rc.2` / `0.4.0-rc.1`）上各跑一遍 `test:profile` → `pnpm pack --dry-run`。
+**命令**：`npm run test:profile`（= `node scripts/profile-smoke.mjs`）。`npm run check:release` 的顺序是：README 版本引用守卫（毫秒级，两份 README 的安装 / 制品引用必须等于 `package.json` 的 version）→ `npm test` → 在九个精确 DSH 版本（`0.1.0-rc.6` / `0.1.2-rc.1` / `0.2.0-rc.2` / `0.2.1-alpha.2` / `0.3.0-rc.1` / `0.3.0-rc.2` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`）上各跑一遍 `test:profile` → `pnpm pack --dry-run`。
 
 六步链（0.9.2 扩展；0.9.6 增加理由稳定与完整性清单断言），每步的判据就是脚本断言的证据：
 
@@ -132,7 +132,7 @@
 
 **PASS 判据**：输出 `dsh-scout profile smoke: PASS (dsh-scout <version>, dsh <DSH_VERSION>)`，随后 `verified:` 前缀行逐项列出证据；任何 skip 都会**在同一行**报为覆盖降级（`DSH_SCOUT_SMOKE_SKIP_CROSS_LANGUAGE` / `DSH_SCOUT_SMOKE_SKIP_REHYDRATION_CONTROL` / `DSH_SCOUT_SMOKE_SKIP_NEGATIVE_CONTROL`）。
 
-**环境**：默认 `DSH_VERSION=0.4.0-rc.1`；隔离临时 `DSH_HOME`（`mkdtemp`，`finally` 删除）；全程只用绝对 `scoutDir` / `targetDir`；全量约 16 秒（M 系列 Mac、pnpm store 已热）。
+**环境**：默认 `DSH_VERSION=0.4.0-rc.2`；隔离临时 `DSH_HOME`（`mkdtemp`，`finally` 删除）；全程只用绝对 `scoutDir` / `targetDir`；全量约 16 秒（M 系列 Mac、pnpm store 已热）。
 
 **它明确覆盖不到的**（脚本头部逐条写明）：真实 LLM / agent loop 与 approval 策略、相对路径（`agent` 未设置时 `cwd` 为 `undefined`）、`autoPersist`、真实进程中断（撕裂导出靠改写标记复现）、其余 7 个工具仅断言注册、`report.md` / `case.json` 只做结构断言（没有 golden 文件）。
 
@@ -141,7 +141,7 @@
 | 维度 | Lane C（CLI 自动化） | Lane D（桌面 App 手工） |
 |---|---|---|
 | profile | 临时自建 profile（`mkdtemp` 下） | `desktop`（Electron 独占） |
-| 安装 spec | 打包 tarball（`pnpm pack` 产物） | registry 精确版本 `dsh-scout@0.9.7` |
+| 安装 spec | 打包 tarball（`pnpm pack` 产物） | registry 精确版本 `dsh-scout@0.9.8` |
 | 调用方式 | 脚本里的 `ctx.tools.execute()` | 真实 App 会话 |
 | 工具覆盖 | 6 个真调用，其余 7 个仅断言注册 | 13 个工具全部注入当前会话并可见 |
 | `/scout` 与 Skill | 未覆盖 | 命中 / 可加载 |
@@ -158,5 +158,5 @@
 ## 触发时机
 
 - **每次发版前**手工跑一遍 Lane D 全链（D1 → D6 至少各一次，最好带一次 D2b 的豁免演练与一次 D7 的失败对照）；
-- **桌面 DSH 运行时升级后**（`desktopVersion` 变化）补跑 D1–D5——这是兼容矩阵新增一个精确版本的信号，Lane C 的七版本矩阵不会自动覆盖桌面运行时；
-- Lane C 自动化：`npm test`（每次改动）、`npm run test:profile`（改动宿主接缝时）、`npm run check:release`（发版前，含七版本矩阵与打包检查）。
+- **桌面 DSH 运行时升级后**（`desktopVersion` 变化）补跑 D1–D5——这是兼容矩阵新增一个精确版本的信号，Lane C 的九版本矩阵不会自动覆盖桌面运行时；
+- Lane C 自动化：`npm test`（每次改动）、`npm run test:profile`（改动宿主接缝时）、`npm run check:release`（发版前，含九版本矩阵与打包检查）。

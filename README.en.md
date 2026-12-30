@@ -11,7 +11,7 @@
 
 In one sentence: **it helps an agent answer — "Is this company and this role worth taking to the next round, and what must I verify in the interview?"** Every conclusion is tied to a real source; company self-description and funding news are never treated as verified facts.
 
-> **0.9.7 (current, published)**: widens the DSH compatibility declaration (`engines.dsh` and the tool peer) to `>=0.1.0-rc.6 <0.5.0-0`, runs the full six-step gate on the real **DSH 0.4.0-rc.1** host and adds it to the seven-version matrix; no new tools, commands, or runtime contract changes. See the [0.9.7 design](docs/dsh-scout-0.9.7-direction.md).
+> **0.9.8 (current, candidate)**: adapts to DSH 0.4.1-alpha.1's `ctx.fs.writeText` write-options contract (`{ createMode: 0o644 }`, still compatible with older hosts); runs the full six-step gate on the real **DSH 0.4.0-rc.2** and **0.4.1-alpha.1** hosts and adds them to the nine-version matrix; no new tools, commands, or runtime contract changes. See the [0.9.8 design](docs/dsh-scout-0.9.8-direction.md).
 
 ## Naming
 
@@ -115,7 +115,7 @@ The generated report contains:
 
 ## Install
 
-> **0.9.7 release status (2026-12-28, published)**: the npm [0.9.7 package](https://www.npmjs.com/package/dsh-scout/v/0.9.7) is live (`dist-tags.latest` = `0.9.7`, 28 files, unpacked 814,102 B, shasum `1f598feb52ecdecbbd2aeb992d2619938f876620`, integrity `sha512-+5vYrevU6FSWeo0YvnJCkRe4pc5mgOi8/Be8yEiHXd+wY00GptMfULZL85+kYudMgQljoKfBqNc7rNpAwsSb6A==`); it was published directly by GitHub Actions Trusted Publishing (OIDC) and has **Sigstore provenance**. The GitHub Release [`v0.9.7`](https://github.com/MaxHou-infinity/dsh-scout/releases/tag/v0.9.7) has been created with `dsh-scout-0.9.7.tgz` (SHA-256 `026f8b149d5011bc7c985d2e1911738873a58b88304dd9b39e1598d78640204d`, 229,866 B; produced by `pnpm pack`, so its bytes differ from the tarball npm packs itself). Release workflow run `52199821396` (attempt 2) passed its seven-version gate, `pnpm pack`, `npm publish`, and GitHub Release; the install commands below now work directly.
+> **0.9.8 release status (2026-12-30, pending)**: pre-release verification is in progress. The npm `latest` tag is still `0.9.7`, which fails `scout_export` on DSH `0.4.1-alpha.1` because of the `writeText` options contract change. This version fixes the write options while remaining compatible with older hosts; it passes the full six-step gate on real, isolated-profile **DSH 0.4.0-rc.2** and **0.4.1-alpha.1** hosts. Once published, this note will be updated with the `v0.9.8` GitHub Release artifact `dsh-scout-0.9.8.tgz`, the npm publication, and artifact metadata. Until then do not run the install commands below directly.
 
 First decide where you run it — the two entry points install differently, and they must not be mixed:
 
@@ -135,7 +135,7 @@ error: profile "desktop" is managed exclusively by the Electron application
 That is a hard refusal **by profile name**, so **every** `dsh plugin` subcommand against it is rejected — including `allow-version` in the compatibility section below. Install from the **sidebar → Plugins page** (install, enable, and remove all live there) instead:
 
 ```sh
-dsh-scout@0.9.7
+dsh-scout@0.9.8
 ```
 
 > Always pin the exact version. pnpm ≥ 11 enables minimum-release-age supply-chain protection by default, so a bare package name silently skips a just-released version and falls back to an older one (installing right after 0.9.2 shipped resolved to 0.9.0); with an exact version pnpm records it under the profile's `minimumReleaseAgeExclude` (it prints `Added 1 entry to …`).
@@ -146,7 +146,7 @@ No restart is needed: the 13 `scout_*` tools are injected into the current sessi
 
 ```sh
 # Replace <your-profile> with your own profile name — do not copy the example verbatim
-dsh plugin --profile <your-profile> add dsh-scout@0.9.7
+dsh plugin --profile <your-profile> add dsh-scout@0.9.8
 ```
 
 <details>
@@ -166,8 +166,8 @@ Every name it lists is a usable profile (e.g. `web`, or one you created). `deskt
 ### Path 2: local tarball (offline / reproducible)
 
 ```sh
-pnpm pack                                        # produces dsh-scout-0.9.7.tgz
-dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.7.tgz"
+pnpm pack                                        # produces dsh-scout-0.9.8.tgz
+dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.8.tgz"
 ```
 
 ### Other install sources, and the trade-off
@@ -176,9 +176,9 @@ dsh plugin --profile <your-profile> add "file:$PWD/dsh-scout-0.9.7.tgz"
 |---|---|---|---|
 | npm (path 1) | yes, ships `dist/` | no (`pendingBuilds: []` measured) | **recommended** |
 | local tarball (path 2) | yes (the `pnpm pack` output) | no | offline / self-test |
-| git: `github:MaxHou-infinity/dsh-scout#v0.9.7` | no (`dist/` is not committed) | yes — `prepare` runs `tsc` and installs devDependencies | **not recommended**; only for unreleased commits |
+| git: `github:MaxHou-infinity/dsh-scout#v0.9.8` | no (`dist/` is not committed) | yes — `prepare` runs `tsc` and installs devDependencies | **not recommended**; only for unreleased commits |
 
-The git ref must be a **real tag or commit**: the repository has many tags since `v0.3.0` (`v0.9.1` was a local iteration and was never tagged), and this release creates `v0.9.7`. Git is also the only path that executes code: `dist/` is not committed, so it always builds locally, and pnpm may require an explicit `allowBuilds` entry for `dsh-scout` (only allow a pinned version you have reviewed).
+The git ref must be a **real tag or commit**: the repository has many tags since `v0.3.0` (`v0.9.1` was a local iteration and was never tagged), and this release creates `v0.9.8`. Git is also the only path that executes code: `dist/` is not committed, so it always builds locally, and pnpm may require an explicit `allowBuilds` entry for `dsh-scout` (only allow a pinned version you have reviewed).
 
 > The desktop app bundles its own node / pnpm runtime (measured: node 24.21.0 + pnpm 11.7.0), so you do **not** need Node installed; the "Node ≥ 22.19" requirement applies to the CLI / gate paths only.
 
@@ -186,10 +186,10 @@ The git ref must be a **real tag or commit**: the repository has many tags since
 
 **Desktop app**
 
-1. **Sidebar → Plugins page**: `dsh-scout` appears under Installed; **open its detail page** — the title carries a `v0.9.7` tag, and the version lives only on this page (list cards carry only the Experimental / Problem status tags);
+1. **Sidebar → Plugins page**: `dsh-scout` appears under Installed; **open its detail page** — the title carries a `v0.9.8` tag, and the version lives only on this page (list cards carry only the Experimental / Problem status tags);
 2. **Settings → Built-in plugins → Plugin list**: the `dsh-scout` row carries the **Enabled** tag and the **Running** status — not **Disabled** / **Failed** / **Conditional** (this page shows **no version**);
 3. start a new turn — 13 `scout_*` tools appear in the tool list;
-4. `/scout status <caseId>` resolves and its output ends with the plugin version (`· dsh-scout 0.9.7`) — with no stderr or logs on desktop, this is the surface that proves which version actually loaded.
+4. `/scout status <caseId>` resolves and its output ends with the plugin version (`· dsh-scout 0.9.8`) — with no stderr or logs on desktop, this is the surface that proves which version actually loaded.
 
 **CLI**
 
@@ -213,7 +213,7 @@ Use the **sidebar → Plugins page** on desktop to upgrade / remove. A failed in
 
 ### DSH compatibility
 
-The [current DSH compatibility rules](https://deepseek-harness.github.io/deepseek-harness/develop/basic/publish) (0.4.0-rc.1) use `engines.dsh`: when present it alone decides and DSH peer ranges are not consulted a second time; only when it is absent does DSH fall back to the `@deepseek-ai/dsh` / `@deepseek-ai/dsh-*` peers. This plugin declares the same range in both places (the older 0.2 hosts that did not read `engines.dsh` are covered by the existing compatibility matrix).
+The [current DSH compatibility rules](https://deepseek-harness.github.io/deepseek-harness/develop/basic/publish) (0.4.0-rc.2) use `engines.dsh`: when present it alone decides and DSH peer ranges are not consulted a second time; only when it is absent does DSH fall back to the `@deepseek-ai/dsh` / `@deepseek-ai/dsh-*` peers. This plugin declares the same range in both places (the older 0.2 hosts that did not read `engines.dsh` are covered by the existing compatibility matrix).
 
 There are three compatibility layers:
 
@@ -225,7 +225,7 @@ There are three compatibility layers:
 
 Three details that matter:
 
-1. **Prereleases participate in matching.** The check is `semver.satisfies(runtime, range, { includePrerelease: true })`. With prereleases included, the `<0.5.0-0` upper bound excludes `0.5.0-alpha` and later while admitting the 0.4 prerelease line (`0.4.0-rc.1` and `0.4.0-alpha.3` satisfy it); the matching **depends on that flag**. **When checking this range with other tooling, pass `includePrerelease`**: under default semver semantics a prerelease is accepted only through a comparator with the same major.minor.patch tuple, so `0.1.2-rc.1` / `0.2.0-rc.2` / `0.2.1-alpha.2` and friends are judged **unsatisfied**. **DSH's verdict is the one that counts.**
+1. **Prereleases participate in matching.** The check is `semver.satisfies(runtime, range, { includePrerelease: true })`. With prereleases included, the `<0.5.0-0` upper bound excludes `0.5.0-alpha` and later while admitting the 0.4 prerelease line (`0.4.0-rc.2`, `0.4.1-alpha.1`, and `0.4.0-alpha.3` satisfy it); the matching **depends on that flag**. **When checking this range with other tooling, pass `includePrerelease`**: under default semver semantics a prerelease is accepted only through a comparator with the same major.minor.patch tuple, so `0.1.2-rc.1` / `0.2.0-rc.2` / `0.2.1-alpha.2` and friends are judged **unsatisfied**. **DSH's verdict is the one that counts.**
 2. **The failure mode is "silently not loaded", not an error.** Specs that can be judged up front (adding a registry package) are refused before pnpm runs, with the exemption command printed. Git / tarball specs are judged after installation, and a failure rolls back the profile manifest and lockfile. But a plugin **already in the profile whose mismatch is only discovered at startup** has its row disabled: the process writes exactly one stderr line, `dsh: disabling profile plugin <row>: <reason>`. What the user sees is "the plugin isn't working" (no tools, no `/scout`) — not a loud red error. **That line is visible to CLI users only**; the desktop app's stderr goes to `/dev/null` and there is no runtime log (see "Did it install?" above), so on desktop the state is only visible in **Settings → Built-in plugins → Plugin list** (the installed version, in turn, only on the **sidebar → Plugins page**).
 3. **On the current host, `engines.dsh` carries the compatibility promise.** Changing that range changes the promise; the `@deepseek-ai/dsh-tools` peer keeps the same window for the fallback path on older hosts.
 
@@ -248,11 +248,11 @@ The exemption lives in the profile's `compatibility.json`, beside `package.json`
 
 Granting requires explicit risk acceptance (CLI `--accept-risk`, plugin manager `acceptRisk: true`); DSH prints a risk warning before writing — an incompatible plugin may crash or corrupt data.
 
-**Desktop app users**: `allow-version` is refused by profile name like every other `dsh plugin` subcommand, so this file must be written by hand. It is a flat JSON object — exact `package@version` → the exact DSH versions it is allowed on; with a desktop runtime of `0.4.0-rc.1`:
+**Desktop app users**: `allow-version` is refused by profile name like every other `dsh plugin` subcommand, so this file must be written by hand. It is a flat JSON object — exact `package@version` → the exact DSH versions it is allowed on; with a desktop runtime of `0.4.0-rc.2`:
 
 ```json
 {
-  "dsh-scout@0.9.7": ["0.4.0-rc.1"]
+  "dsh-scout@0.9.8": ["0.4.0-rc.2"]
 }
 ```
 
@@ -260,13 +260,13 @@ A hand-written grant is bound by the same four boundaries above (exact versions 
 
 #### Verified version matrix
 
-**`dsh-scout@0.9.7` passed on seven exact DSH versions** (isolated profiles, binaries fetched from npm): installation, cold startup, tool mounting, the **six-step real-host gate** (`scout_start` → export → cold restart → lazy rehydration → cross-language import → uninstall, plus the "marker missing / `complete:false`" negative controls, persisted SHA-256 verification and an unchanged-reason assertion across the restart), and unload. `0.4.0-rc.1` is the latest desktop-app and npm runtime, newly certified by 0.9.7; `0.3.0-rc.2` and `0.3.0-rc.1` stay as 0.3-line regressions; the alpha channel's `0.4.0-alpha.3` is exercised by the nightly. The full gate runs through `npm run check:release`; measured output:
+**`dsh-scout@0.9.8` passed on nine exact DSH versions** (isolated profiles, binaries fetched from npm): installation, cold startup, tool mounting, the **six-step real-host gate** (`scout_start` → export → cold restart → lazy rehydration → cross-language import → uninstall, plus the "marker missing / `complete:false`" negative controls, persisted SHA-256 verification and an unchanged-reason assertion across the restart), and unload. `0.4.0-rc.2` is the latest desktop-app and npm runtime and `0.4.1-alpha.1` is the current alpha-channel runtime (with the `writeText` options contract); 0.9.8 newly certifies both; `0.4.0-rc.1` stays as a 0.4-line regression; `0.3.0-rc.2` and `0.3.0-rc.1` stay as 0.3-line regressions. The full gate runs through `npm run check:release`; measured output:
 
 ```text
-dsh-scout release gate: PASS (7 DSH versions, >=0.1.0-rc.6 <0.5.0-0)
+dsh-scout release gate: PASS (9 DSH versions, >=0.1.0-rc.6 <0.5.0-0)
 ```
 
-| DSH version | Role | 0.9.7 (released) |
+| DSH version | Role | 0.9.8 (candidate tarball) |
 | --- | --- | --- |
 | `0.1.0-rc.6` | lower bound | Pass |
 | `0.1.2-rc.1` | old-version regression | Pass |
@@ -274,9 +274,11 @@ dsh-scout release gate: PASS (7 DSH versions, >=0.1.0-rc.6 <0.5.0-0)
 | `0.2.1-alpha.2` | 0.2 alpha regression | Pass |
 | `0.3.0-rc.1` | 0.3-line regression (the version that rejected 0.9.4) | Pass |
 | `0.3.0-rc.2` | 0.3-line regression (the previous runtime certified by 0.9.6) | Pass |
-| `0.4.0-rc.1` | **latest desktop-app and npm runtime (newly certified by 0.9.7)** | Pass |
+| `0.4.0-rc.1` | 0.4-line regression (the previous runtime certified by 0.9.7) | Pass |
+| `0.4.0-rc.2` | **latest desktop-app and npm runtime (newly certified by 0.9.8)** | Pass |
+| `0.4.1-alpha.1` | **alpha-channel runtime (write-options contract certified by 0.9.8)** | Pass |
 
-This table previously recorded the **0.9.0**, **0.9.1**, **0.9.3**, and **0.9.4** candidate/released results. 0.9.4 shipped with the `<0.3.0-0` ceiling, so plugin-manager compatibility rejects it on 0.3.0-rc.1; 0.9.5 widens both `engines.dsh` and the tool peer to `<0.4.0-0` and adds the DSH 0.3 root-tool-registry regression; 0.9.6 certifies 0.3.0-rc.2 and closes G1; 0.9.7 widens both ranges to `<0.5.0-0` and certifies 0.4.0-rc.1 (the alpha channel's 0.4.0-alpha.3 is also exercised by the nightly). **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`, run `42345995305`); **0.9.2 was published** (run `38406696598`) and 0.9.3's release run was `38428072425`; 0.9.6 is published on npm (`dist-tags.latest` = `0.9.6`, run `49324218426`), backfilled by a browser-OTP-authenticated local `npm publish`. 0.9.7 is published on npm (`dist-tags.latest` = `0.9.7`, run `52199821396`), published directly through OIDC trusted publishing with Sigstore provenance (attempt 1 failed because the trusted publisher configuration had expired; attempt 2 succeeded after it was recreated), so the table is updated to this version: its seven-version gate passed in release workflow run `52199821396` and push CI run `52197799628`, matching the local `npm run check:release` result.
+This table previously recorded the **0.9.0**, **0.9.1**, **0.9.3**, and **0.9.4** candidate/released results. 0.9.4 shipped with the `<0.3.0-0` ceiling, so plugin-manager compatibility rejects it on 0.3.0-rc.1; 0.9.5 widens both `engines.dsh` and the tool peer to `<0.4.0-0` and adds the DSH 0.3 root-tool-registry regression; 0.9.6 certifies 0.3.0-rc.2 and closes G1; 0.9.7 widens both ranges to `<0.5.0-0` and certifies 0.4.0-rc.1 (the alpha channel's 0.4.0-alpha.3 is also exercised by the nightly); 0.9.8 fixes the `writeText` write-options contract on DSH 0.4.1-alpha.1 (`{ createMode: 0o644 }`) and certifies 0.4.0-rc.2 and 0.4.1-alpha.1. **0.9.4 is published on npm** (`dist-tags.latest` = `0.9.4`, run `42345995305`); **0.9.2 was published** (run `38406696598`) and 0.9.3's release run was `38428072425`; 0.9.6 is published on npm (`dist-tags.latest` = `0.9.6`, run `49324218426`), backfilled by a browser-OTP-authenticated local `npm publish`; 0.9.7 is published on npm (`dist-tags.latest` = `0.9.7`, run `52199821396`), published directly through OIDC trusted publishing with Sigstore provenance. 0.9.8 is a candidate tarball: the release workflow runs the same nine-version gate before `pnpm pack`, and publication backfills tarball / shasum / integrity metadata and updates the release state, so the table is updated to this version.
 
 2026-10-29 verification-script repair: nightly checks use Node 24 for the Node ≥24.9 requirement of DSH `0.2.2-alpha.2`. The verifier selects single-call or batch execution via the public `setExecutor` capability, checks result cardinality and call IDs, and never retries failures. This repair is not yet published to npm; see the [verification record](docs/verification-dsh-2026-10-29.md).
 
@@ -378,17 +380,17 @@ export.complete.json   since 0.9.1: completion marker (written as complete:false
 - Identity verification depends on E3 official sources; when gsxt and friends are unreachable, the report marks the item as unverified.
 - **Explicitly not in 0.9.1 or 0.9.2**: the client panel, custom session events, the `ctx.storageDomain` persistence rewrite, and scoring/ranking. See [CHANGELOG](CHANGELOG.md) for the reasons and boundaries; "custom session events would make the plugin's own sessions unreconstructable" is a hard constraint — see [product contract §5.1](docs/dsh-scout-product-contract.md).
 
-See [the product contract](docs/dsh-scout-product-contract.md) for the full MVP boundary and acceptance criteria, the [0.9.7 direction design](docs/dsh-scout-0.9.7-direction.md) for the compatibility fix and its verification, the [0.9.6 direction design](docs/dsh-scout-0.9.6-direction.md) for the previous release's scope, and the [0.9.5 direction design](docs/dsh-scout-0.9.5-direction.md) for the completeness/audit design. The first fixture is [Snapmaker HR Head](docs/fixtures/dsh-scout/snapmaker-hr-head.json).
+See [the product contract](docs/dsh-scout-product-contract.md) for the full MVP boundary and acceptance criteria, the [0.9.8 direction design](docs/dsh-scout-0.9.8-direction.md) for the write-options fix and its verification, the [0.9.7 direction design](docs/dsh-scout-0.9.7-direction.md) for the compatibility fix, the [0.9.6 direction design](docs/dsh-scout-0.9.6-direction.md) for the previous release's scope, and the [0.9.5 direction design](docs/dsh-scout-0.9.5-direction.md) for the completeness/audit design. The first fixture is [Snapmaker HR Head](docs/fixtures/dsh-scout/snapmaker-hr-head.json).
 
 ## Development
 
 ```sh
 pnpm install
 pnpm test                 # build + unit tests (decision defaults/evidence constraints/identity/session isolation/report rendering/export-import round-trip/auto-persist/questions/ingest-to-claim/multi-language/package contract)
-pnpm run check:release    # profile gate on seven exact DSH versions + package-content check
+pnpm run check:release    # profile gate on nine exact DSH versions + package-content check
 ```
 
-`test:profile` runs a **six-step real-host scenario chain** inside isolated profiles: create (`scout_start` + `scout_add_source` + `scout_add_claim`) → export (absolute `targetDir`, 7 names, completion marker `complete: true`, with SHA-256 values recomputed from the six on-disk data files and compared to the marker's `integrity`) → cold restart (a second process on the same `DSH_HOME`/profile) → lazy rehydration (no `scout_import`; decision, reason and `decisionReasonCode` all unchanged, and `case_rehydrated` persisted) → cross-language import (an `en` profile imports the zh export; report and `report.md` CJK = 0) → uninstall (no registry residue), plus three negative controls: `output.schema` sensitivity, missing marker, and marker `complete:false`. A full run takes ~16 s and can be trimmed with `DSH_SCOUT_SMOKE_SKIP_CROSS_LANGUAGE` / `DSH_SCOUT_SMOKE_SKIP_REHYDRATION_CONTROL` / `DSH_SCOUT_SMOKE_SKIP_NEGATIVE_CONTROL`; every skip is reported in the PASS line as degraded coverage. **Still not covered** (spelled out in the script comments): the real LLM / agent loop and approval policy, relative paths (`agent` unset leaves `cwd` undefined, so the gate uses absolute paths only), `autoPersist`, a real process interruption (the torn export is reproduced by rewriting the marker), and the other 7 tools, which are asserted by registration only. `check:release` then re-runs the same gate on seven exact DSH versions (reporting "out of declared range (expected)" separately from "in range but failing (regression)") and finally checks the packed contents.
+`test:profile` runs a **six-step real-host scenario chain** inside isolated profiles: create (`scout_start` + `scout_add_source` + `scout_add_claim`) → export (absolute `targetDir`, 7 names, completion marker `complete: true`, with SHA-256 values recomputed from the six on-disk data files and compared to the marker's `integrity`) → cold restart (a second process on the same `DSH_HOME`/profile) → lazy rehydration (no `scout_import`; decision, reason and `decisionReasonCode` all unchanged, and `case_rehydrated` persisted) → cross-language import (an `en` profile imports the zh export; report and `report.md` CJK = 0) → uninstall (no registry residue), plus three negative controls: `output.schema` sensitivity, missing marker, and marker `complete:false`. A full run takes ~16 s and can be trimmed with `DSH_SCOUT_SMOKE_SKIP_CROSS_LANGUAGE` / `DSH_SCOUT_SMOKE_SKIP_REHYDRATION_CONTROL` / `DSH_SCOUT_SMOKE_SKIP_NEGATIVE_CONTROL`; every skip is reported in the PASS line as degraded coverage. **Still not covered** (spelled out in the script comments): the real LLM / agent loop and approval policy, relative paths (`agent` unset leaves `cwd` undefined, so the gate uses absolute paths only), `autoPersist`, a real process interruption (the torn export is reproduced by rewriting the marker), and the other 7 tools, which are asserted by registration only. `check:release` then re-runs the same gate on nine exact DSH versions (reporting "out of declared range (expected)" separately from "in range but failing (regression)") and finally checks the packed contents.
 
 ## Roadmap
 
@@ -408,6 +410,7 @@ pnpm run check:release    # profile gate on seven exact DSH versions + package-c
 - ✅ v0.9.5: DSH 0.3 compatibility, completeness score + evidence audit, `scout_audit`, `report.json` / six-file export and SHA-256 manifest
 - ✅ v0.9.6: DSH 0.3.0-rc.2 certification, G1 closed (canonical decision reason from creation), SHA-256 manifest persisted in the completion marker for offline self-verification
 - ✅ v0.9.7: compatibility declaration widened to DSH 0.4 (`<0.5.0-0`), real-host certification of 0.4.0-rc.1, dev tooling and seven-version matrix aligned
+- ✅ v0.9.8: adapts to DSH 0.4.1-alpha.1's `writeText` `FsWriteOptions` contract (`createMode: 0o644`), nine-version matrix certifies 0.4.0-rc.2 and 0.4.1-alpha.1
 - ⏭ v0.10.0 (planned): client panel, `ctx.storageDomain` persistence rewrite, `presentationMeta` payloads, comparison-matrix upgrade and extensible evidence policy (**scoring still out of scope**)
 
 ## Community

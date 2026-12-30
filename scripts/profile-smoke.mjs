@@ -136,7 +136,7 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
-const DSH_VERSION = process.env.DSH_VERSION ?? '0.4.0-rc.1'
+const DSH_VERSION = process.env.DSH_VERSION ?? '0.4.0-rc.2'
 /** Model-visible byte budget for a mutation-tool result (0.9.1 output contract). */
 const TOKEN_BUDGET_BYTES = 1024
 /** Set to 1 to downgrade an unavailable negative control to a loud warning. */
